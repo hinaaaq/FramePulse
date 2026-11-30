@@ -56,7 +56,6 @@ data class LeaderboardEntry(
     val tempC: Int,
     val score: Int,
     val source: String = "",
-    val isPro: Boolean,
     val isOwner: Boolean
 )
 
@@ -92,7 +91,7 @@ private fun detectDefaultGameName(): String {
 suspend fun fetchLeaderboardTop(): Result<List<LeaderboardEntry>> = withContext(Dispatchers.IO) {
     var conn: HttpURLConnection? = null
     runCatching {
-        val url = URL("${ProLicenseManager.CLOUD_API_BASE.trimEnd('/')}/api/leaderboard/top")
+        val url = URL("${SupportConfig.CLOUD_API_BASE.trimEnd('/')}/api/leaderboard/top")
         val c = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 12000
@@ -120,7 +119,6 @@ suspend fun fetchLeaderboardTop(): Result<List<LeaderboardEntry>> = withContext(
                         tempC = o.optInt("tempC", 38),
                         score = o.optInt("score", 600),
                         source = o.optString("source", ""),
-                        isPro = o.optBoolean("isPro", false),
                         isOwner = o.optBoolean("isOwner", false)
                     )
                 )
@@ -136,12 +134,11 @@ suspend fun submitLeaderboardScore(
     email: String,
     nickname: String,
     game: String,
-    benchmark: BenchmarkSummary,
-    isPro: Boolean
+    benchmark: BenchmarkSummary
 ): Result<Pair<Int, List<LeaderboardEntry>>> = withContext(Dispatchers.IO) {
     var conn: HttpURLConnection? = null
     runCatching {
-        val url = URL("${ProLicenseManager.CLOUD_API_BASE.trimEnd('/')}/api/leaderboard/submit")
+        val url = URL("${SupportConfig.CLOUD_API_BASE.trimEnd('/')}/api/leaderboard/submit")
         val c = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 12000
@@ -184,7 +181,6 @@ suspend fun submitLeaderboardScore(
             .put("durationSec", durationSec)
             .put("source", source)
             .put("proof", proof)
-            .put("isPro", isPro)
             .toString()
 
         c.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
@@ -212,7 +208,6 @@ suspend fun submitLeaderboardScore(
                         tempC = o.optInt("tempC", 38),
                         score = o.optInt("score", 600),
                         source = o.optString("source", ""),
-                        isPro = o.optBoolean("isPro", false),
                         isOwner = o.optBoolean("isOwner", false)
                     )
                 )
@@ -234,7 +229,6 @@ fun saveFlexCardToGallery(
     durationSec: Int,
     sourceLabel: String,
     rank: Int,
-    isPro: Boolean,
     isOwner: Boolean
 ): Boolean {
     var bmp: Bitmap? = null
@@ -258,11 +252,7 @@ fun saveFlexCardToGallery(
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = if (isOwner) 8f else 6f
-            color = when {
-                isOwner -> 0xFFFACC15.toInt()
-                isPro -> 0xFF10B981.toInt()
-                else -> 0xFF38BDF8.toInt()
-            }
+            color = if (isOwner) 0xFFFACC15.toInt() else 0xFF10B981.toInt()
         }
         canvas.drawRoundRect(RectF(12f, 12f, w - 12f, h - 12f), 32f, 32f, borderPaint)
 
@@ -298,7 +288,6 @@ fun saveFlexCardToGallery(
             isOwner && rank > 0 -> "OWNER PRIVILEGE • GLOBAL RANK #$rank"
             isOwner -> "VERIFIED DEVELOPER / OWNER"
             rank > 0 -> "GLOBAL RANK #$rank"
-            isPro -> "SUPPORTER"
             else -> "VERIFIED RECORDING"
         }
         canvas.drawText(rankText, 54f, 500f, accentPaint)
@@ -333,7 +322,7 @@ fun saveFlexCardToGallery(
 }
 
 @Composable
-fun LeaderboardDialog(email: String, isPro: Boolean, isOwner: Boolean, onDismiss: () -> Unit) {
+fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isId = AppStrings.resolveLangCode() == "id"
@@ -523,7 +512,7 @@ fun LeaderboardDialog(email: String, isPro: Boolean, isOwner: Boolean, onDismiss
                             val bench = activeBenchmark ?: return@Button
                             submitting = true
                             scope.launch {
-                                submitLeaderboardScore(email, nickname, selectedGame, bench, isPro || isOwner)
+                                submitLeaderboardScore(email, nickname, selectedGame, bench)
                                     .onSuccess { (rank, list) ->
                                         myRank = rank
                                         entries = list
@@ -576,7 +565,6 @@ fun LeaderboardDialog(email: String, isPro: Boolean, isOwner: Boolean, onDismiss
                                     durationSec = bench.durationSec,
                                     sourceLabel = bench.sourceLabel,
                                     rank = rankSnap,
-                                    isPro = isPro,
                                     isOwner = isOwner
                                 )
                             }
@@ -667,15 +655,6 @@ fun LeaderboardDialog(email: String, isPro: Boolean, isOwner: Boolean, onDismiss
                                             ) {
                                                 Text("OWNER", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 9.sp)
                                             }
-                                        } else if (item.isPro) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(4.dp))
-                                                    .background(Color(0xFF10B981))
-                                                    .padding(horizontal = 4.dp, vertical = 1.dp)
-                                            ) {
-                                                Text("SUPPORTER", color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 9.sp)
-                                            }
                                         }
                                     }
                                     val srcTag = if (item.source.isNotBlank()) " • ${item.source}" else ""
@@ -706,8 +685,8 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
     val appVer = remember {
         runCatching {
             @Suppress("DEPRECATION")
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.2.2"
-        }.getOrDefault("1.2.2")
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.2.4"
+        }.getOrDefault("1.2.4")
     }
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -751,7 +730,7 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
                         Text("VERIFIED OWNER / DEV PRIVILEGE", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
                     }
                 } else {
-                    Text("Shizuku Telemetry & Thermal Engine", color = Color(0xFF34D399), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("100% Free Shizuku Telemetry & Thermal Engine", color = Color(0xFF34D399), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(12.dp))
 
@@ -765,11 +744,36 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
                 ) {
                     Text("Developer: Shin (hinaaaq)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Text("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})", color = Color(0xFFCBD5E1), fontSize = 11.sp)
-                    Text("Engine: SurfaceFlinger • Shizuku • ECDSA P-256", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                    Text("Engine: SurfaceFlinger • Shizuku UID 2000 • 100% Free", color = Color(0xFF94A3B8), fontSize = 11.sp)
                 }
 
                 Spacer(Modifier.height(12.dp))
                 Button(
+                    onClick = {
+                        runCatching {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(SupportConfig.TAKO_SUPPORT_URL))
+                            context.startActivity(intent)
+                        }.onFailure {
+                            Toast.makeText(
+                                context,
+                                if (isId) "Gagal membuka browser" else "Failed to open browser",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(11.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
+                ) {
+                    Text(
+                        if (isId) "Dukung Developer (Tako) ☕" else "Support Developer (Tako) ☕",
+                        color = Color.Black,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.sp
+                    )
+                }
+                Spacer(Modifier.height(7.dp))
+                OutlinedButton(
                     onClick = {
                         runCatching {
                             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/hinaaaq/FramePulse"))
@@ -783,14 +787,13 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(11.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                    shape = RoundedCornerShape(11.dp)
                 ) {
                     Text(
                         if (isId) "Buka Repository GitHub (hinaaaq/FramePulse)" else "Open GitHub Repository (hinaaaq/FramePulse)",
-                        color = Color.Black,
+                        color = Color(0xFF34D399),
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
+                        fontSize = 11.5.sp
                     )
                 }
                 Spacer(Modifier.height(6.dp))

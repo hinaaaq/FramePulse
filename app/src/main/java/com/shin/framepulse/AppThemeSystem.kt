@@ -53,7 +53,6 @@ data class AppThemeSpec(
     val accent: Color,
     val accentSecondary: Color,
     val iconGlyph: String,
-    val isProOnly: Boolean,
     val isOwnerOnly: Boolean = false
 ) {
     val subtitle: String
@@ -88,8 +87,7 @@ object AppThemeManager {
             cardBg = Color(0xFF111827),
             accent = Color(0xFF10B981),
             accentSecondary = Color(0xFF38BDF8),
-            iconGlyph = "FP",
-            isProOnly = false
+            iconGlyph = "FP"
         ),
         AppThemeSpec(
             id = AppThemeId.OBSIDIAN_MINIMAL,
@@ -100,68 +98,62 @@ object AppThemeManager {
             cardBg = Color(0xFF16161A),
             accent = Color(0xFFE5E7EB),
             accentSecondary = Color(0xFF9CA3AF),
-            iconGlyph = "●",
-            isProOnly = false
+            iconGlyph = "●"
         ),
         AppThemeSpec(
             id = AppThemeId.STEAM_SLATE,
             name = "Steam Slate",
-            subtitleId = "Biru slate modern ala handheld • Supporter",
-            subtitleEn = "Modern handheld slate blue • Supporter",
+            subtitleId = "Biru slate modern ala handheld • Gratis",
+            subtitleEn = "Modern handheld slate blue • Free",
             bgDark = Color(0xFF0E141B),
             cardBg = Color(0xFF1B2838),
             accent = Color(0xFF66C0F4),
             accentSecondary = Color(0xFF1A9FFF),
-            iconGlyph = "◈",
-            isProOnly = true
+            iconGlyph = "◈"
         ),
         AppThemeSpec(
             id = AppThemeId.CRIMSON_ESPORTS,
             name = "Crimson Esports",
-            subtitleId = "Merah-oranye kompetitif • Supporter",
-            subtitleEn = "Competitive crimson & ember • Supporter",
+            subtitleId = "Merah-oranye kompetitif • Gratis",
+            subtitleEn = "Competitive crimson & ember • Free",
             bgDark = Color(0xFF13090C),
             cardBg = Color(0xFF211116),
             accent = Color(0xFFF43F5E),
             accentSecondary = Color(0xFFFB923C),
-            iconGlyph = "⚡",
-            isProOnly = true
+            iconGlyph = "⚡"
         ),
         AppThemeSpec(
             id = AppThemeId.MIDNIGHT_VIOLET,
             name = "Midnight Violet",
-            subtitleId = "Ungu neon futuristik • Supporter",
-            subtitleEn = "Futuristic neon violet • Supporter",
+            subtitleId = "Ungu neon futuristik • Gratis",
+            subtitleEn = "Futuristic neon violet • Free",
             bgDark = Color(0xFF0D0A19),
             cardBg = Color(0xFF1A1430),
             accent = Color(0xFFA855F7),
             accentSecondary = Color(0xFF38BDF8),
-            iconGlyph = "◆",
-            isProOnly = true
+            iconGlyph = "◆"
         ),
         AppThemeSpec(
             id = AppThemeId.ARCTIC_CYAN,
             name = "Arctic Cyan",
-            subtitleId = "Biru es dingin & tajam • Supporter",
-            subtitleEn = "Crisp glacial cyan • Supporter",
+            subtitleId = "Biru es dingin & tajam • Gratis",
+            subtitleEn = "Crisp glacial cyan • Free",
             bgDark = Color(0xFF07131A),
             cardBg = Color(0xFF0E222E),
             accent = Color(0xFF06B6D4),
             accentSecondary = Color(0xFF60A5FA),
-            iconGlyph = "❄",
-            isProOnly = true
+            iconGlyph = "❄"
         ),
         AppThemeSpec(
             id = AppThemeId.SOLAR_GOLD,
             name = "Solar Gold",
-            subtitleId = "Emas mewah edisi premium • Supporter",
-            subtitleEn = "Luxury gold supporter edition • Supporter",
+            subtitleId = "Emas elegan kontras tinggi • Gratis",
+            subtitleEn = "High-contrast solar gold • Free",
             bgDark = Color(0xFF120F07),
             cardBg = Color(0xFF211B0D),
             accent = Color(0xFFFACC15),
             accentSecondary = Color(0xFFF59E0B),
-            iconGlyph = "★",
-            isProOnly = true
+            iconGlyph = "★"
         ),
         AppThemeSpec(
             id = AppThemeId.SAKURA_PASTEL_DEV,
@@ -173,7 +165,6 @@ object AppThemeManager {
             accent = Color(0xFFFF85C0),
             accentSecondary = Color(0xFF85D7FF),
             iconGlyph = "♡",
-            isProOnly = false,
             isOwnerOnly = true
         ),
         AppThemeSpec(
@@ -186,17 +177,15 @@ object AppThemeManager {
             accent = Color(0xFFFF9EE2),
             accentSecondary = Color(0xFF7DD3FC),
             iconGlyph = "✦",
-            isProOnly = false,
             isOwnerOnly = true
         )
     )
 
-    fun loadTheme(context: Context, isPro: Boolean, isOwner: Boolean): AppThemeSpec {
+    fun loadTheme(context: Context, isOwner: Boolean): AppThemeSpec {
         val saved = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .getString(KEY_THEME_ID, AppThemeId.CYBER_EMERALD.name)
         val found = allThemes.firstOrNull { it.id.name == saved } ?: allThemes.first()
         if (found.isOwnerOnly && !isOwner) return allThemes.first()
-        if (found.isProOnly && !isPro && !isOwner) return allThemes.first()
         return found
     }
 
@@ -224,7 +213,6 @@ object AppThemeManager {
 @Composable
 fun ThemePickerDialog(
     currentTheme: AppThemeSpec,
-    isPro: Boolean,
     isOwner: Boolean,
     onSelect: (AppThemeSpec) -> Unit,
     onFontSelect: (AppFontSpec) -> Unit = {},
@@ -255,12 +243,8 @@ fun ThemePickerDialog(
                     fontFamily = selectedFont.fontFamily
                 )
                 Text(
-                    when {
-                        isOwner -> if (isId) "Mode Owner: semua tema Supporter + 2 tema eksklusif terbuka."
-                        else "Owner Mode: all Supporter themes + 2 exclusive themes unlocked."
-                        isId -> "Atur palet warna antarmuka utama, bar navigasi & gaya huruf."
-                        else -> "Customize interface colors, navigation bar, and app font family."
-                    },
+                    if (isId) "Semua tema warna & gaya huruf 100% gratis untuk semua pengguna."
+                    else "All color themes & font families are 100% unlocked for free.",
                     color = Color(0xFF94A3B8),
                     fontSize = 11.sp,
                     fontFamily = selectedFont.fontFamily
@@ -322,7 +306,6 @@ fun ThemePickerDialog(
                 ) {
                     items(visibleThemes) { theme ->
                         val selected = theme.id == currentTheme.id
-                        val locked = theme.isProOnly && !isPro && !isOwner
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -334,14 +317,6 @@ fun ThemePickerDialog(
                                     shape = RoundedCornerShape(12.dp)
                                 )
                                 .clickable {
-                                    if (locked) {
-                                        Toast.makeText(
-                                            context,
-                                            if (isId) "Khusus Supporter Pass (Donate Dev)" else "Supporter Pass perk (Donate Dev)",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                        return@clickable
-                                    }
                                     AppThemeManager.saveTheme(context, theme.id)
                                     onSelect(theme)
                                     Toast.makeText(
@@ -375,23 +350,12 @@ fun ThemePickerDialog(
                                         ) {
                                             Text("OWNER", color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 8.5.sp)
                                         }
-                                    } else if (theme.isProOnly) {
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(4.dp))
-                                                .background(Color(0xFF10B981))
-                                                .padding(horizontal = 4.dp, vertical = 1.dp)
-                                        ) {
-                                            Text("SUP", color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 8.5.sp)
-                                        }
                                     }
                                 }
                                 Text(theme.subtitle, color = Color(0xFFCBD5E1), fontSize = 10.5.sp, fontFamily = selectedFont.fontFamily)
                             }
                             if (selected) {
                                 Text(if (isId) "AKTIF" else "ACTIVE", color = theme.accent, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
-                            } else if (locked) {
-                                Text("LOCK", color = Color(0xFF94A3B8), fontWeight = FontWeight.Bold, fontSize = 10.sp)
                             }
                         }
                     }
@@ -409,8 +373,6 @@ fun ThemePickerDialog(
 fun ProHomeCommandHub(
     theme: AppThemeSpec,
     fontFamily: FontFamily,
-    isPro: Boolean,
-    isOwner: Boolean,
     onOpenPresets: () -> Unit,
     onOpenLeaderboard: () -> Unit,
     onOpenThemes: () -> Unit,

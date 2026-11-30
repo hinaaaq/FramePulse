@@ -21,7 +21,6 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun GamePresetDialog(
-    isPro: Boolean,
     onApplied: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
@@ -43,8 +42,8 @@ fun GamePresetDialog(
                     fontSize = 16.sp
                 )
                 Text(
-                    if (isId) "Eksekusi langsung Android Game Mode & GPU downscale untuk game yang terpasang."
-                    else "Applies Android Game Mode & GPU resolution scaling directly to installed games.",
+                    if (isId) "Eksekusi langsung Android Game Mode & GPU downscale (100% Gratis)."
+                    else "Applies Android Game Mode & GPU resolution scaling directly (100% Free).",
                     color = Color(0xFF94A3B8),
                     fontSize = 11.sp
                 )

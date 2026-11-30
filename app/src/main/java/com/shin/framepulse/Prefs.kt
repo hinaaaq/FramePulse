@@ -112,7 +112,7 @@ object Prefs {
         set(v) = sp().edit().putBoolean("show_hud_graph", v).apply()
 
     var snapToEdge: Boolean
-        get() = sp().getBoolean("snap_to_edge", true)
+        get() = sp().getBoolean("snap_to_edge", false)
         set(v) = sp().edit().putBoolean("snap_to_edge", v).apply()
 
     var graphMaxFps: Int
@@ -131,31 +131,44 @@ object Prefs {
         get() = sp().getLong("update_interval_ms", 500L)
         set(v) = sp().edit().putLong("update_interval_ms", v).apply()
 
-    var posX: Int
-        get() = sp().getInt("pos_x", 24)
-        set(v) = sp().edit().putInt("pos_x", v).apply()
+    // ---- Free-positioning HUD: normalized screen fractions (0f..1f), stored per orientation ----
+    // 0f = flush top/left, 1f = flush bottom/right (relative to the free space left by the HUD itself).
+    var posFractionXPort: Float
+        get() = sp().getFloat("pos_fx_port", 0.04f).coerceIn(0f, 1f)
+        set(v) = sp().edit().putFloat("pos_fx_port", v.coerceIn(0f, 1f)).apply()
 
-    var posY: Int
-        get() = sp().getInt("pos_y", 64)
-        set(v) = sp().edit().putInt("pos_y", v).apply()
+    var posFractionYPort: Float
+        get() = sp().getFloat("pos_fy_port", 0.06f).coerceIn(0f, 1f)
+        set(v) = sp().edit().putFloat("pos_fy_port", v.coerceIn(0f, 1f)).apply()
 
-    var posXLand: Int
-        get() = sp().getInt("pos_x_land", 24)
-        set(v) = sp().edit().putInt("pos_x_land", v).apply()
+    var posFractionXLand: Float
+        get() = sp().getFloat("pos_fx_land", 0.03f).coerceIn(0f, 1f)
+        set(v) = sp().edit().putFloat("pos_fx_land", v.coerceIn(0f, 1f)).apply()
 
-    var posYLand: Int
-        get() = sp().getInt("pos_y_land", 24)
-        set(v) = sp().edit().putInt("pos_y_land", v).apply()
+    var posFractionYLand: Float
+        get() = sp().getFloat("pos_fy_land", 0.04f).coerceIn(0f, 1f)
+        set(v) = sp().edit().putFloat("pos_fy_land", v.coerceIn(0f, 1f)).apply()
 
-    fun getPosX(isLandscape: Boolean): Int = if (isLandscape) posXLand else posX
-    fun getPosY(isLandscape: Boolean): Int = if (isLandscape) posYLand else posY
+    fun getPosFractionX(isLandscape: Boolean): Float = if (isLandscape) posFractionXLand else posFractionXPort
+    fun getPosFractionY(isLandscape: Boolean): Float = if (isLandscape) posFractionYLand else posFractionYPort
 
-    fun setPos(isLandscape: Boolean, x: Int, y: Int) {
+    fun setPosFraction(isLandscape: Boolean, fx: Float, fy: Float) {
+        val x = fx.coerceIn(0f, 1f)
+        val y = fy.coerceIn(0f, 1f)
         if (isLandscape) {
-            sp().edit().putInt("pos_x_land", x).putInt("pos_y_land", y).apply()
+            sp().edit().putFloat("pos_fx_land", x).putFloat("pos_fy_land", y).apply()
         } else {
-            sp().edit().putInt("pos_x", x).putInt("pos_y", y).apply()
+            sp().edit().putFloat("pos_fx_port", x).putFloat("pos_fy_port", y).apply()
         }
+    }
+
+    /** Resets HUD placement for BOTH orientations (also clears legacy pixel coordinates). */
+    fun resetHudPosition() {
+        sp().edit()
+            .remove("pos_fx_port").remove("pos_fy_port")
+            .remove("pos_fx_land").remove("pos_fy_land")
+            .remove("pos_x").remove("pos_y").remove("pos_x_land").remove("pos_y_land")
+            .apply()
     }
 
     var showQuickButtons: Boolean
@@ -211,25 +224,9 @@ object Prefs {
         get() = sp().getString("app_language", "auto") ?: "auto"
         set(v) = sp().edit().putString("app_language", v).apply()
 
-    var proLicenseKey: String
-        get() = sp().getString("pro_license_key", "") ?: ""
-        set(v) = sp().edit().putString("pro_license_key", v.trim()).apply()
-
-    var proTrialStartMs: Long
-        get() = sp().getLong("pro_trial_start_ms", 0L)
-        set(v) = sp().edit().putLong("pro_trial_start_ms", v).apply()
-
     var linkedGoogleEmail: String
         get() = sp().getString("linked_google_email", "") ?: ""
         set(v) = sp().edit().putString("linked_google_email", v.trim().lowercase(Locale.US)).apply()
-
-    var proTierName: String
-        get() = sp().getString("pro_tier_name", "") ?: ""
-        set(v) = sp().edit().putString("pro_tier_name", v).apply()
-
-    var lastCloudSyncMs: Long
-        get() = sp().getLong("last_cloud_sync_ms", 0L)
-        set(v) = sp().edit().putLong("last_cloud_sync_ms", v).apply()
 
     var hasSeenWelcome: Boolean
         get() = sp().getBoolean("has_seen_welcome", false)
@@ -262,4 +259,88 @@ object Prefs {
     var lastSeenVersionName: String
         get() = sp().getString("last_seen_version_name", "") ?: ""
         set(v) = sp().edit().putString("last_seen_version_name", v).apply()
+
+    // ---- Network Stabilizer ----
+    var showPing: Boolean
+        get() = sp().getBoolean("show_ping", false)
+        set(v) = sp().edit().putBoolean("show_ping", v).apply()
+
+    /** "AUTO" (restore system default), "CLOUDFLARE" or "GOOGLE". */
+    var privateDnsPreset: String
+        get() = sp().getString("private_dns_preset", "AUTO") ?: "AUTO"
+        set(v) = sp().edit().putString("private_dns_preset", v).apply()
+
+    var netStabilizerOnLaunch: Boolean
+        get() = sp().getBoolean("net_stabilizer_on_launch", true)
+        set(v) = sp().edit().putBoolean("net_stabilizer_on_launch", v).apply()
+
+    // Crash-safe recovery state: everything FramePulse changed on the system is recorded here
+    // so it can be restored even if the app/service is killed mid-session.
+    var netGuardActive: Boolean
+        get() = sp().getBoolean("ng_active", false)
+        set(v) = sp().edit().putBoolean("ng_active", v).apply()
+
+    var netGuardPrevRestrictBg: Boolean
+        get() = sp().getBoolean("ng_prev_restrict_bg", false)
+        set(v) = sp().edit().putBoolean("ng_prev_restrict_bg", v).apply()
+
+    /** Comma-separated UIDs that FramePulse itself added to the restrict-background whitelist ("" = none). */
+    var netGuardAddedUids: String
+        get() = sp().getString("ng_added_uids", "") ?: ""
+        set(v) = sp().edit().putString("ng_added_uids", v).apply()
+
+    var wifiScanModified: Boolean
+        get() = sp().getBoolean("wifi_scan_modified", false)
+        set(v) = sp().edit().putBoolean("wifi_scan_modified", v).apply()
+
+    var wifiScanPrevEnabled: Boolean
+        get() = sp().getBoolean("wifi_scan_prev_enabled", true)
+        set(v) = sp().edit().putBoolean("wifi_scan_prev_enabled", v).apply()
+
+    // ---- Game launcher session ----
+    var sessionActive: Boolean
+        get() = sp().getBoolean("session_active", false)
+        set(v) = sp().edit().putBoolean("session_active", v).apply()
+
+    var sessionPackage: String
+        get() = sp().getString("session_package", "") ?: ""
+        set(v) = sp().edit().putString("session_package", ShizukuShell.sanitizePackage(v)).apply()
+
+    var sessionStartMs: Long
+        get() = sp().getLong("session_start_ms", 0L)
+        set(v) = sp().edit().putLong("session_start_ms", v).apply()
+
+    /** True when the launcher started the HUD itself (so it can stop it again when the game ends). */
+    var sessionStartedHud: Boolean
+        get() = sp().getBoolean("session_started_hud", false)
+        set(v) = sp().edit().putBoolean("session_started_hud", v).apply()
+
+    var sessionAnimModified: Boolean
+        get() = sp().getBoolean("session_anim_modified", false)
+        set(v) = sp().edit().putBoolean("session_anim_modified", v).apply()
+
+    var sessionPrevAnimScales: String
+        get() = sp().getString("session_prev_anim", "") ?: ""
+        set(v) = sp().edit().putString("session_prev_anim", v).apply()
+
+    var sessionHzModified: Boolean
+        get() = sp().getBoolean("session_hz_modified", false)
+        set(v) = sp().edit().putBoolean("session_hz_modified", v).apply()
+
+    var sessionPrevLockedHz: Int
+        get() = sp().getInt("session_prev_hz", 0)
+        set(v) = sp().edit().putInt("session_prev_hz", v).apply()
+
+    var manualGamePackages: Set<String>
+        get() = (sp().getStringSet("manual_game_pkgs", emptySet()) ?: emptySet()).toSet()
+        set(v) = sp().edit().putStringSet("manual_game_pkgs", v.toHashSet()).apply()
+
+    fun getGameLaunchMode(pkg: String): String =
+        sp().getString("game_mode_" + ShizukuShell.sanitizePackage(pkg), GameLaunchMode.AUTO_BEST.name)
+            ?: GameLaunchMode.AUTO_BEST.name
+
+    fun setGameLaunchMode(pkg: String, mode: GameLaunchMode) {
+        val safe = ShizukuShell.sanitizePackage(pkg)
+        if (safe.isNotEmpty()) sp().edit().putString("game_mode_$safe", mode.name).apply()
+    }
 }

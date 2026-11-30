@@ -59,6 +59,8 @@ data class TelemetryData(
     val currentMa: Int = 0,
     val netDownKbps: Float = 0f,
     val netUpKbps: Float = 0f,
+    val pingMs: Int = -1,
+    val jitterMs: Int = -1,
     val cores: List<CoreInfo> = emptyList()
 )
 
@@ -880,6 +882,8 @@ class SystemMonitor(private val context: Context) {
             if (fg || Prefs.showNet) readNetwork(nowMs)
         }
 
+        if (Prefs.showPing || fg) PingProbe.request()
+
         val data = TelemetryData(
             fps = fps,
             onePercentLowFps = onePctLow,
@@ -901,6 +905,8 @@ class SystemMonitor(private val context: Context) {
             currentMa = cachedCurrentMa,
             netDownKbps = cachedDownKbps,
             netUpKbps = cachedUpKbps,
+            pingMs = PingProbe.pingMs,
+            jitterMs = PingProbe.jitterMs,
             cores = if (fg) cachedCores else emptyList()
         )
         TelemetryHub.publish(data)

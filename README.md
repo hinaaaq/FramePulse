@@ -37,11 +37,12 @@
 Berbeda dari aplikasi *game booster* yang penuh klaim palsu (*placebo*), iklan, atau memaksa `am kill-all`, FramePulse hanya mengeksekusi API sistem Android yang nyata dan menampilkan status kemampuan perangkat secara transparan.
 
 ### Keunggulan Utama
-- **100% Fitur Inti Gratis & Android 16 Ready:** Seluruh metrik HUD (FPS, 1% Low, CPU, GPU, RAM, Watt, Net), grafik real-time, dan Preset Per-Game terbuka gratis tanpa paywall — termasuk parser `SurfaceFlinger` khusus Android 16 (API 36).
+- **Network Stabilizer, Live Ping/Jitter, Game Launcher 1-tap & HUD posisi bebas:** Wi-Fi Low-Latency Lock, Background Data Guard & Private DNS (via Shizuku), ping/jitter live di HUD, tab Games dengan auto-restore saat keluar game, dan HUD yang bebas diletakkan di mana saja (Portrait/Landscape terpisah).
+- **100% Gratis Selamanya & Tanpa Langganan (Android 16 Ready):** Seluruh metrik HUD (FPS, 1% Low, CPU, GPU, RAM, Watt, Net), 7 tema warna aplikasi, 5 aksen neon HUD, grafik real-time, Shizuku Tweaks, dan Preset Per-Game terbuka gratis 100% tanpa iklan dan tanpa paywall — termasuk parser `SurfaceFlinger` khusus Android 16 (API 36).
 - **Capability Engine Transparan:** Menampilkan status kemampuan perangkat secara langsung (`Android API ✓`, `Shizuku ✓`, `SurfaceFlinger ✓`, `Game Mode ✓`).
-- **Update Tanpa Uninstall:** Semua rilis resmi ditandatangani dengan *release keystore* permanen. Saat ada versi baru, cukup install langsung menimpa versi lama — pengaturan HUD, tema, lisensi, dan riwayat benchmark tetap aman.
+- **Update Tanpa Uninstall:** Semua rilis resmi ditandatangani dengan *release keystore* permanen. Saat ada versi baru, cukup install langsung menimpa versi lama — pengaturan HUD, tema, dan riwayat benchmark tetap aman.
 - **Verifikasi Integritas Terbuka:** Setiap rilis disertai **SHA-256 Checksum** (`SHA256SUMS.txt`) dan tautan cek **VirusTotal** langsung dari pipeline GitHub Actions.
-- **Verified Benchmark & Leaderboard:** Input manual FPS/suhu dikunci total; skor global diambil otomatis dari hasil *Session Benchmark Recorder* asli (minimal 15 detik) dengan validasi integritas di server.
+- **Verified Benchmark & Leaderboard:** Input manual FPS/suhu dikunci total; skor global diambil murni dari performa hasil *Session Benchmark Recorder* asli (minimal 15 detik) dengan validasi integritas di server.
 
 ---
 
@@ -52,13 +53,14 @@ FramePulse menyesuaikan fitur secara otomatis sesuai izin yang aktif di perangka
 | Kemampuan & Fitur | Tier 1 — Standard | Tier 2 — Shizuku (`UID 2000`) |
 | :--- | :---: | :---: |
 | Floating HUD Overlay + 4 Gaya Visual (*Glass, Pill, Deck, Minimal*) | ✓ | ✓ |
+| Semua 7 Tema Warna Global + 5 Aksen Neon HUD | ✓ | ✓ |
 | Frame Pacing via Android Choreographer | ✓ | ✓ |
 | Suhu Baterai, Daya (Watt/mA), RAM & Network I/O | ✓ | ✓ |
 | Quick Settings Tile, Touch-Through Lock & Snap-to-Edge | ✓ | ✓ |
 | **SurfaceFlinger** Frame Timing & 1% Low | — | ✓ |
 | **Android Game Mode** & Preset Per-Game (Downscale + Target FPS) | — | ✓ |
 | **Power HAL** Fixed Performance + Auto-Thermal Guard | — | ✓ |
-| **ART Compiler** (`speed-profile` per-paket) | — | ✓ |
+| **ART Compiler** (`speed-profile` / `speed` per-paket) | — | ✓ |
 
 ---
 
@@ -69,7 +71,7 @@ flowchart LR
     A[FramePulse App<br/>Kotlin + Compose] -->|Tier 1 Standard| B[Android APIs<br/>Choreographer · Battery · RAM]
     A -->|Tier 2 Shizuku UID 2000| C[System Services<br/>SurfaceFlinger · GameManager · PowerHAL]
     A -->|Overlay Service| D[Floating HUD<br/>Sparkline · Touch-Through]
-    A -->|HTTPS / ECDSA P-256| E[Cloudflare Workers<br/>License · Verified Leaderboard · QRIS]
+    A -->|HTTPS / SHA-256 Proof| E[Cloudflare Workers<br/>Verified Global Leaderboard]
 ```
 
 ---
@@ -104,15 +106,17 @@ Aman. FramePulse tidak menjalankan <code>am kill-all</code>, tidak memodifikasi 
 APK dibangun langsung oleh <strong>GitHub Actions</strong> dari source code di repositori ini. Kamu dapat mencocokkan hash <code>SHA-256</code> di file <code>SHA256SUMS.txt</code> dan memeriksa hasil pemindaian langsung lewat tautan <strong>VirusTotal</strong> di setiap halaman rilis.
 </details>
 
----
-
 <details>
-<summary><strong>Apakah semua fitur FramePulse gratis?</strong></summary>
+<summary><strong>Apakah semua fitur &amp; tema FramePulse benar-benar gratis?</strong></summary>
 <br/>
-Ya. Seluruh fitur inti (Floating HUD lengkap, True Game FPS, Benchmark Recorder, Game Booster, dan Preset Per-Game) <strong>100% gratis tanpa iklan</strong>. Tersedia <em>Supporter Pass</em> sukarela bagi yang ingin mendukung pengembangan aplikasi sekaligus membuka tema visual tambahan.
+Ya, <strong>100% gratis selamanya tanpa langganan dan tanpa iklan</strong>. Seluruh fitur HUD, sensor, tema warna, Shizuku Tweaks, hingga ekspor Benchmark CSV/PNG sudah terbuka penuh untuk semua pengguna. Jika ingin traktir developer beli jajan secara sukarela, tersedia tautan <a href="https://tako.id/Lazyperson">Tako (Traktir Dev Buat Jajan ☕)</a>.
 </details>
 
-## Lisensi
+---
+
+## Dukung Developer (Sukarela) & Lisensi
+
+Jika FramePulse bermanfaat buat sesi gaming kamu, kamu bisa mentraktir developer buat beli jajan lewat [**Tako — Traktir Dev Buat Jajan ☕**](https://tako.id/Lazyperson).
 
 Hak Cipta © 2026 **Shin ([@hinaaaq](https://github.com/hinaaaq))**. Lihat file [LICENSE](LICENSE) untuk detail lisensi dan [SECURITY.md](SECURITY.md) untuk kebijakan keamanan.
 

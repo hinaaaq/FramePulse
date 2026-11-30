@@ -52,8 +52,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -170,13 +168,10 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
     val isId = resolvedLang == "id"
     val str = remember(langPref) { AppStrings.forLang(langPref) }
 
-    var proStatus by remember { mutableStateOf(ProLicenseManager.getStatus(forceRefresh = true)) }
-    val isPro = proStatus.isPro
-    val globalOwnerFlag = ProLicenseManager.isOwnerEmail(Prefs.linkedGoogleEmail)
-    val globalProFlag = isPro || globalOwnerFlag
+    var globalOwnerFlag by remember { mutableStateOf(SupportConfig.isOwnerEmail(Prefs.linkedGoogleEmail)) }
 
-    var activeAppTheme by remember(globalProFlag, globalOwnerFlag) {
-        mutableStateOf(AppThemeManager.loadTheme(context, globalProFlag, globalOwnerFlag))
+    var activeAppTheme by remember(globalOwnerFlag) {
+        mutableStateOf(AppThemeManager.loadTheme(context, globalOwnerFlag))
     }
     var activeAppFont by remember { mutableStateOf(AppThemeManager.loadFont(context)) }
     val appTypography = remember(activeAppFont) { buildFramePulseTypography(activeAppFont.fontFamily) }
@@ -216,7 +211,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                     Prefs.hasSeenWelcome = true
                     Prefs.hasChosenLanguage = true
                     Prefs.lastSeenVersionName = currentAppVersion
-                    proStatus = ProLicenseManager.getStatus(forceRefresh = true)
+                    globalOwnerFlag = SupportConfig.isOwnerEmail(Prefs.linkedGoogleEmail)
                     showWelcome = false
                 }
             )
@@ -303,6 +298,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
         var sBatt by remember { mutableStateOf(Prefs.showBatteryPct) }
         var sWatt by remember { mutableStateOf(Prefs.showWatt) }
         var sNet by remember { mutableStateOf(Prefs.showNet) }
+        var sPing by remember { mutableStateOf(Prefs.showPing) }
 
         val activeAccent = activeAppTheme.accent
         val localMonitor = remember { SystemMonitor(context) }
@@ -330,6 +326,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
             sBatt = Prefs.showBatteryPct
             sWatt = Prefs.showWatt
             sNet = Prefs.showNet
+            sPing = Prefs.showPing
             turboAutoBoost = Prefs.turboAutoBoost
             turboFixedPerf = Prefs.turboFixedPerf
             thermalLimitC = Prefs.turboThermalLimitC
@@ -372,28 +369,15 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                         TelemetryHub.isAppForeground = true
                         overlayGranted = Settings.canDrawOverlays(context)
                         serviceRunning = OverlayService.isRunning
+                        // Safety net: undo temporary game-session tweaks orphaned by a missed exit / process death
+                        Thread { runCatching { GameLauncher.recoverIfOrphaned(context.applicationContext) } }.start()
                         touchLocked = OverlayService.isTouchLocked
                         shizukuBinderAlive = localMonitor.isShizukuBinderAlive()
                         shizukuConnected = localMonitor.isShizukuReady()
                         benchmarkHistory = TelemetryHub.loadHistory()
                         lastCrashLog = Prefs.lastCrashLog
                         syncUiFromPrefs()
-                        proStatus = ProLicenseManager.getStatus(forceRefresh = true)
-                        if (Prefs.linkedGoogleEmail.isNotBlank() &&
-                            ProLicenseManager.isCloudConfigured() &&
-                            proStatus.state != LicenseState.PRO_ACTIVE
-                        ) {
-                            uiScope.launch {
-                                val syncRes = withContext(Dispatchers.IO) {
-                                    ProLicenseManager.syncWithCloud(context)
-                                }
-                                if (syncRes is ProLicenseManager.CloudSyncResult.Activated) {
-                                    proStatus = ProLicenseManager.getStatus(forceRefresh = true)
-                                    pushOverlayUpdate()
-                                    Toast.makeText(context, "${str.proKeySuccess} (${syncRes.expiryLabel})", Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        }
+                        globalOwnerFlag = SupportConfig.isOwnerEmail(Prefs.linkedGoogleEmail)
                         if (OverlayService.isRunning) {
                             if (localMonitor.isRunning()) localMonitor.stop()
                         } else {
@@ -454,12 +438,12 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
         if (showProDialog) {
             ProSupporterDialog(
                 str = str,
-                proStatus = proStatus,
+                isOwner = globalOwnerFlag,
                 accent = activeAccent,
                 onPresetApplied = { syncUiFromPrefs() },
                 onDismiss = { showProDialog = false },
-                onStatusChanged = { newStatus ->
-                    proStatus = newStatus
+                onOwnerChanged = { owner ->
+                    globalOwnerFlag = owner
                     pushOverlayUpdate()
                 }
             )
@@ -493,12 +477,11 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         letterSpacing = (-0.3).sp
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    val badgeCol = if (globalProFlag) activeAccent else AmberVolt
+                                    val badgeCol = if (globalOwnerFlag) AmberVolt else activeAccent
                                     val badgeTxt = when {
-                                        proStatus.tierLabel == "OWNER" -> "OWNER"
-                                        proStatus.state == LicenseState.PRO_ACTIVE -> "SUPPORTER"
-                                        proStatus.state == LicenseState.TRIAL_ACTIVE -> "TRIAL"
-                                        else -> "FREE • SUP"
+                                        globalOwnerFlag -> "OWNER"
+                                        isId -> "TRAKTIR ☕"
+                                        else -> "FREE • ☕"
                                     }
                                     Box(
                                         modifier = Modifier
@@ -574,8 +557,15 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                         containerColor = activeAppTheme.cardBg,
                         tonalElevation = 0.dp
                     ) {
-                        val tabs = listOf(str.tabMonitor, str.tabStudio, str.tabSensors, str.tabSetup)
-                        tabs.forEachIndexed { idx, label ->
+                        // (tab id, label) in display order. Ids: 0 Monitor, 4 Games, 1 Studio, 2 Sensors, 3 Setup.
+                        val tabs = listOf(
+                            0 to str.tabMonitor,
+                            4 to (if (isId) "Game" else "Games"),
+                            1 to str.tabStudio,
+                            2 to str.tabSensors,
+                            3 to str.tabSetup
+                        )
+                        tabs.forEach { (idx, label) ->
                             val selected = selectedTab == idx
                             NavigationBarItem(
                                 selected = selected,
@@ -627,13 +617,10 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 Spacer(Modifier.height(10.dp))
                             }
                             val homeEmail = Prefs.linkedGoogleEmail
-                            val ownerFlag = ProLicenseManager.isOwnerEmail(homeEmail)
-                            val proFlag = ProLicenseManager.isProUnlocked() || ownerFlag
+                            val ownerFlag = SupportConfig.isOwnerEmail(homeEmail)
                             ProHomeCommandHub(
                                 theme = activeAppTheme,
                                 fontFamily = activeAppFont.fontFamily,
-                                isPro = proFlag,
-                                isOwner = ownerFlag,
                                 onOpenPresets = { showHomePresets = true },
                                 onOpenLeaderboard = { showHomeLeaderboard = true },
                                 onOpenThemes = { showHomeThemes = true },
@@ -641,18 +628,16 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                             )
                             if (showHomePresets) {
                                 GamePresetDialog(
-                                    isPro = proFlag,
                                     onApplied = { syncUiFromPrefs() },
                                     onDismiss = { showHomePresets = false }
                                 )
                             }
                             if (showHomeLeaderboard) {
-                                LeaderboardDialog(email = homeEmail, isPro = proFlag, isOwner = ownerFlag, onDismiss = { showHomeLeaderboard = false })
+                                LeaderboardDialog(email = homeEmail, isOwner = ownerFlag, onDismiss = { showHomeLeaderboard = false })
                             }
                             if (showHomeThemes) {
                                 ThemePickerDialog(
                                     currentTheme = activeAppTheme,
-                                    isPro = proFlag,
                                     isOwner = ownerFlag,
                                     onSelect = { activeAppTheme = it },
                                     onFontSelect = { activeAppFont = it },
@@ -1314,6 +1299,26 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace
                                     )
+                                    Spacer(Modifier.height(4.dp))
+                                    val pingColor = when {
+                                        telemetry.pingMs < 0 -> TextSecondary
+                                        telemetry.pingMs <= 60 -> EmeraldNeon
+                                        telemetry.pingMs <= 120 -> AmberVolt
+                                        else -> CrimsonAccent
+                                    }
+                                    Text(
+                                        text = if (telemetry.pingMs >= 0) "PING ${telemetry.pingMs} ms" else "PING -- ms",
+                                        color = pingColor,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Text(
+                                        text = if (telemetry.jitterMs >= 0) "JITTER ${telemetry.jitterMs} ms" else "JITTER -- ms",
+                                        color = TextSecondary,
+                                        fontSize = 10.5.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
                                 }
                             }
                         }
@@ -1364,13 +1369,24 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                         }
                     }
 
+                    4 -> {
+                        gamesTabItems(
+                            isId = isId,
+                            accent = activeAccent,
+                            shizukuReady = shizukuConnected,
+                            overlayGranted = overlayGranted,
+                            onRequestNotif = onRequestNotif,
+                            onSessionChanged = { serviceRunning = OverlayService.isRunning }
+                        )
+                    }
+
                     1 -> {
                         item {
-                            val hudAccentPreview = when {
-                                themeMode == Prefs.THEME_EMERALD -> EmeraldNeon
-                                globalProFlag && themeMode == Prefs.THEME_CRIMSON -> CrimsonAccent
-                                globalProFlag && themeMode == Prefs.THEME_AMBER -> AmberVolt
-                                globalProFlag && themeMode == Prefs.THEME_VIOLET -> VioletHyper
+                            val hudAccentPreview = when (themeMode) {
+                                Prefs.THEME_EMERALD -> EmeraldNeon
+                                Prefs.THEME_CRIMSON -> CrimsonAccent
+                                Prefs.THEME_AMBER -> AmberVolt
+                                Prefs.THEME_VIOLET -> VioletHyper
                                 else -> CyberCyan
                             }
                             CyberCard(borderColor = activeAccent.copy(alpha = 0.5f), accentGlow = activeAccent) {
@@ -1395,6 +1411,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     sBatt = sBatt,
                                     sWatt = sWatt,
                                     sNet = sNet,
+                                    sPing = sPing,
                                     maxScaleFps = effectiveGraphMax
                                 )
                             }
@@ -1475,27 +1492,20 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 Spacer(Modifier.height(6.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                     listOf(
-                                        Triple(Prefs.THEME_CYBER, "Cyber", CyberCyan to false),
-                                        Triple(Prefs.THEME_EMERALD, "Neon", EmeraldNeon to false),
-                                        Triple(Prefs.THEME_CRIMSON, "Fury", CrimsonAccent to true)
-                                    ).forEach { (key, label, pair) ->
-                                        val (col, needsPro) = pair
-                                        val locked = needsPro && !globalProFlag
+                                        Triple(Prefs.THEME_CYBER, "Cyber", CyberCyan),
+                                        Triple(Prefs.THEME_EMERALD, "Neon", EmeraldNeon),
+                                        Triple(Prefs.THEME_CRIMSON, "Fury", CrimsonAccent)
+                                    ).forEach { (key, label, col) ->
                                         PillChip(
                                             label = label,
-                                            selected = themeMode == key && !locked,
+                                            selected = themeMode == key,
                                             accent = col,
                                             swatchColor = col,
-                                            locked = locked,
                                             modifier = Modifier.weight(1f)
                                         ) {
-                                            if (locked) {
-                                                showProDialog = true
-                                            } else {
-                                                themeMode = key
-                                                Prefs.themeMode = key
-                                                pushOverlayUpdate()
-                                            }
+                                            themeMode = key
+                                            Prefs.themeMode = key
+                                            pushOverlayUpdate()
                                         }
                                     }
                                 }
@@ -1505,22 +1515,16 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         Triple(Prefs.THEME_AMBER, "Volt Amber", AmberVolt),
                                         Triple(Prefs.THEME_VIOLET, "Hyper Violet", VioletHyper)
                                     ).forEach { (key, label, col) ->
-                                        val locked = !globalProFlag
                                         PillChip(
                                             label = label,
-                                            selected = themeMode == key && !locked,
+                                            selected = themeMode == key,
                                             accent = col,
                                             swatchColor = col,
-                                            locked = locked,
                                             modifier = Modifier.weight(1f)
                                         ) {
-                                            if (locked) {
-                                                showProDialog = true
-                                            } else {
-                                                themeMode = key
-                                                Prefs.themeMode = key
-                                                pushOverlayUpdate()
-                                            }
+                                            themeMode = key
+                                            Prefs.themeMode = key
+                                            pushOverlayUpdate()
                                         }
                                     }
                                 }
@@ -1633,38 +1637,56 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                         }
 
                         item {
-                            val dm = context.resources.displayMetrics
                             val isLand = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-                            fun applyPreset(x: Int, y: Int) {
-                                Prefs.setPos(isLand, x, y)
+                            fun applyPreset(fx: Float, fy: Float) {
+                                Prefs.setPosFraction(isLand, fx, fy)
                                 pushOverlayUpdate()
                             }
                             CyberCard {
                                 SectionTitle(str.screenPosPreset, if (isLand) "LANDSCAPE" else "PORTRAIT", activeAccent)
-                                val topSafeY = ((if (isLand) 14 else 38) * dm.density).toInt()
-                                val sideMargin = (10 * dm.density).toInt()
+                                Text(
+                                    if (isId) "Geser HUD ke titik mana pun di layar. Posisi Portrait & Landscape disimpan terpisah."
+                                    else "Drag the HUD anywhere on screen. Portrait & Landscape positions are saved separately.",
+                                    color = TextSecondary,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp
+                                )
+                                Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    PillChip(str.posTopLeft, false, activeAccent, modifier = Modifier.weight(1f)) {
-                                        applyPreset(sideMargin, topSafeY)
-                                    }
-                                    PillChip(str.posTopCenter, false, activeAccent, modifier = Modifier.weight(1f)) {
-                                        applyPreset((dm.widthPixels * 0.34f).toInt(), topSafeY)
-                                    }
-                                    PillChip(str.posTopRight, false, activeAccent, modifier = Modifier.weight(1f)) {
-                                        applyPreset((dm.widthPixels * 0.68f).toInt(), topSafeY)
-                                    }
+                                    PillChip(str.posTopLeft, false, activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0f, 0f) }
+                                    PillChip(str.posTopCenter, false, activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0.5f, 0f) }
+                                    PillChip(str.posTopRight, false, activeAccent, modifier = Modifier.weight(1f)) { applyPreset(1f, 0f) }
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    PillChip(str.posBotLeft, false, activeAccent, modifier = Modifier.weight(1f)) {
-                                        applyPreset(sideMargin, (dm.heightPixels * 0.85f).toInt())
-                                    }
-                                    PillChip(str.posBotCenter, false, activeAccent, modifier = Modifier.weight(1f)) {
-                                        applyPreset((dm.widthPixels * 0.34f).toInt(), (dm.heightPixels * 0.85f).toInt())
-                                    }
-                                    PillChip(str.posBotRight, false, activeAccent, modifier = Modifier.weight(1f)) {
-                                        applyPreset((dm.widthPixels * 0.68f).toInt(), (dm.heightPixels * 0.85f).toInt())
-                                    }
+                                    PillChip(if (isId) "Tengah" else "Center", false, activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0.5f, 0.5f) }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    PillChip(str.posBotLeft, false, activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0f, 1f) }
+                                    PillChip(str.posBotCenter, false, activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0.5f, 1f) }
+                                    PillChip(str.posBotRight, false, activeAccent, modifier = Modifier.weight(1f)) { applyPreset(1f, 1f) }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                OutlinedButton(
+                                    onClick = {
+                                        Prefs.resetHudPosition()
+                                        pushOverlayUpdate()
+                                        Toast.makeText(
+                                            context,
+                                            if (isId) "Posisi HUD direset ke default" else "HUD position reset to default",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        if (isId) "Reset Posisi HUD" else "Reset HUD Position",
+                                        color = AmberVolt,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
                             }
                         }
@@ -1742,50 +1764,57 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 SensorToggleRow("Network Speed", "↓ ${telemetry.netDownKbps.toInt()} KB/s", EmeraldNeon, sNet, activeAccent) {
                                     sNet = it; Prefs.showNet = it; pushOverlayUpdate()
                                 }
+                                SensorToggleRow(
+                                    "Ping & Jitter (ms)",
+                                    if (telemetry.pingMs >= 0) "${telemetry.pingMs} ms ± ${telemetry.jitterMs.coerceAtLeast(0)}" else "-- ms",
+                                    EmeraldNeon, sPing, activeAccent
+                                ) {
+                                    sPing = it; Prefs.showPing = it; pushOverlayUpdate()
+                                }
                             }
                         }
                     }
 
                     else -> {
                         item {
-                            val statusBadge = when (proStatus.state) {
-                                LicenseState.PRO_ACTIVE -> str.proActiveStatus
-                                LicenseState.TRIAL_ACTIVE -> "${str.proTrialStatus} (${proStatus.expiryLabel})"
-                                LicenseState.EXPIRED -> str.proExpiredStatus
-                                LicenseState.FREE -> str.proPriceBadge
-                            }
-                            val statusColor = when (proStatus.state) {
-                                LicenseState.PRO_ACTIVE -> EmeraldNeon
-                                LicenseState.TRIAL_ACTIVE -> CyberCyan
-                                LicenseState.EXPIRED -> CrimsonAccent
-                                LicenseState.FREE -> AmberVolt
-                            }
+                            val statusBadge = if (globalOwnerFlag) "OWNER" else str.proPriceBadge
+                            val statusColor = if (globalOwnerFlag) AmberVolt else EmeraldNeon
                             CyberCard(borderColor = statusColor.copy(alpha = 0.5f), accentGlow = statusColor) {
                                 SectionTitle(str.proTitle, statusBadge, statusColor, iconType = "bolt")
-                                val linkedMail = Prefs.linkedGoogleEmail
                                 Text(
-                                    text = when {
-                                        proStatus.state == LicenseState.PRO_ACTIVE && linkedMail.isNotBlank() ->
-                                            "$linkedMail • ${proStatus.tierLabel} (${proStatus.expiryLabel})"
-                                        proStatus.state == LicenseState.PRO_ACTIVE ->
-                                            "${proStatus.tierLabel} • ${proStatus.expiryLabel}"
-                                        linkedMail.isNotBlank() ->
-                                            "${str.proGoogleConnected}: $linkedMail"
-                                        else -> str.proSubtitle
-                                    },
+                                    text = str.proSubtitle,
                                     color = TextSecondary,
-                                    fontSize = 12.sp
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.5.sp
                                 )
+                                val linkedMail = Prefs.linkedGoogleEmail
+                                if (linkedMail.isNotBlank()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = "${str.proGoogleConnected}: $linkedMail",
+                                        color = EmeraldNeon,
+                                        fontSize = 11.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                                 Spacer(Modifier.height(10.dp))
                                 Button(
-                                    onClick = { showProDialog = true },
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse(SupportConfig.TAKO_SUPPORT_URL))
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            )
+                                        }
+                                    },
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(11.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = if (globalProFlag) CardSurfaceHigh else AmberVolt)
+                                    colors = ButtonDefaults.buttonColors(containerColor = AmberVolt)
                                 ) {
                                     Text(
                                         text = str.proManageBtn,
-                                        color = if (globalProFlag) TextPrimary else Color.Black,
+                                        color = Color.Black,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 12.sp
                                     )
@@ -1943,10 +1972,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     }
                                     OutlinedButton(
                                         onClick = {
-                                            Prefs.posX = 24
-                                            Prefs.posY = 64
-                                            Prefs.posXLand = 24
-                                            Prefs.posYLand = 24
+                                            Prefs.resetHudPosition()
                                             pushOverlayUpdate()
                                             Toast.makeText(
                                                 context,
@@ -2324,73 +2350,19 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
 @Composable
 fun ProSupporterDialog(
     str: AppLocaleStrings,
-    proStatus: ProStatus,
+    isOwner: Boolean,
     accent: Color,
     onPresetApplied: () -> Unit = {},
     onDismiss: () -> Unit,
-    onStatusChanged: (ProStatus) -> Unit
+    onOwnerChanged: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val isIndonesian = AppStrings.resolveLangCode() == "id"
 
     var linkedEmail by remember { mutableStateOf(Prefs.linkedGoogleEmail) }
-    var selectedPlanId by remember { mutableStateOf("1Y") }
-    var isSyncing by remember { mutableStateOf(false) }
-    var showManualKey by remember { mutableStateOf(false) }
-    var keyInput by remember { mutableStateOf("") }
-    var feedbackMsg by remember { mutableStateOf("") }
-    var feedbackColor by remember { mutableStateOf(EmeraldNeon) }
-
-    val selectedPlan = ProLicenseManager.plans.firstOrNull { it.id == selectedPlanId } ?: ProLicenseManager.plans[2]
-
-    fun triggerCloudSync(emailToUse: String = linkedEmail) {
-        if (emailToUse.isBlank()) {
-            feedbackMsg = str.proSyncNeedEmail
-            feedbackColor = AmberVolt
-            return
-        }
-        isSyncing = true
-        feedbackMsg = ""
-        scope.launch {
-            val res = withContext(Dispatchers.IO) {
-                ProLicenseManager.syncWithCloud(context, emailToUse)
-            }
-            isSyncing = false
-            when (res) {
-                is ProLicenseManager.CloudSyncResult.Activated -> {
-                    val next = ProLicenseManager.getStatus(forceRefresh = true)
-                    onStatusChanged(next)
-                    Toast.makeText(context, "${str.proKeySuccess} (${res.expiryLabel})", Toast.LENGTH_LONG).show()
-                    onDismiss()
-                }
-                ProLicenseManager.CloudSyncResult.NotFound -> {
-                    feedbackMsg = str.proSyncNotFound
-                    feedbackColor = AmberVolt
-                }
-                ProLicenseManager.CloudSyncResult.Expired -> {
-                    feedbackMsg = str.proKeyExpired
-                    feedbackColor = AmberVolt
-                }
-                ProLicenseManager.CloudSyncResult.DeviceLimit -> {
-                    feedbackMsg = str.proSyncDeviceLimit
-                    feedbackColor = CrimsonAccent
-                }
-                ProLicenseManager.CloudSyncResult.NoEmail -> {
-                    feedbackMsg = str.proSyncNeedEmail
-                    feedbackColor = AmberVolt
-                }
-                ProLicenseManager.CloudSyncResult.ServerNotConfigured -> {
-                    feedbackMsg = str.proSyncNoServer
-                    feedbackColor = AmberVolt
-                }
-                is ProLicenseManager.CloudSyncResult.Error -> {
-                    feedbackMsg = "Sync error: ${res.detail}"
-                    feedbackColor = CrimsonAccent
-                }
-            }
-        }
-    }
+    var showPresetDialog by remember { mutableStateOf(false) }
+    var showLeaderboardDialog by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
 
     val googlePickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -2400,18 +2372,17 @@ fun ProSupporterDialog(
             if (picked.isNotBlank()) {
                 linkedEmail = picked.lowercase(Locale.US)
                 Prefs.linkedGoogleEmail = linkedEmail
-                val updated = ProLicenseManager.getStatus(forceRefresh = true)
-                onStatusChanged(updated)
-                if (updated.tierLabel == "OWNER") {
-                    Toast.makeText(
-                        context,
-                        if (isIndonesian) "Owner Access aktif (Lifetime)!" else "Owner Access active (Lifetime)!",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    onDismiss()
-                } else if (ProLicenseManager.isCloudConfigured()) {
-                    triggerCloudSync(linkedEmail)
-                }
+                val ownerNow = SupportConfig.isOwnerEmail(linkedEmail)
+                onOwnerChanged(ownerNow)
+                Toast.makeText(
+                    context,
+                    if (ownerNow) {
+                        if (isIndonesian) "Owner Access aktif!" else "Owner Access active!"
+                    } else {
+                        str.proKeySuccess
+                    },
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }
@@ -2450,19 +2421,12 @@ fun ProSupporterDialog(
         }
     }
 
-    fun planTitle(id: String): String = when (id) {
-        "1M" -> str.proPlan1M
-        "6M" -> str.proPlan6M
-        "1Y" -> str.proPlan1Y
-        else -> str.proPlanLife
-    }
-
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
             color = CardSurface,
-            border = BorderStroke(1.dp, AmberVolt.copy(alpha = 0.5f))
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
         ) {
             Column(
                 modifier = Modifier
@@ -2474,26 +2438,55 @@ fun ProSupporterDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FramePulseLogoMark(accent = AmberVolt, modifier = Modifier.size(30.dp))
-                    Spacer(Modifier.width(9.dp))
+                    FramePulseLogoMark(accent = AmberVolt, modifier = Modifier.size(32.dp))
+                    Spacer(Modifier.width(10.dp))
                     Column {
                         Text(str.proTitle, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                        val statusPillText = when (proStatus.state) {
-                            LicenseState.PRO_ACTIVE -> "${str.proActiveStatus} • ${proStatus.expiryLabel}"
-                            LicenseState.TRIAL_ACTIVE -> "${str.proTrialStatus} (${proStatus.expiryLabel})"
-                            LicenseState.EXPIRED -> "${str.proExpiredStatus} (${proStatus.expiryLabel})"
-                            LicenseState.FREE -> str.proFreeStatus
-                        }
                         Spacer(Modifier.height(2.dp))
                         StatusDotPill(
-                            label = statusPillText,
-                            color = if (proStatus.isPro) EmeraldNeon else AmberVolt
+                            label = if (isOwner) "OWNER" else str.proActiveStatus,
+                            color = if (isOwner) AmberVolt else EmeraldNeon
                         )
                     }
                 }
 
-                Spacer(Modifier.height(8.dp))
-                Text(str.proSubtitle, color = TextSecondary, fontSize = 11.5.sp, lineHeight = 16.sp)
+                Spacer(Modifier.height(9.dp))
+                Text(str.proSubtitle, color = TextSecondary, fontSize = 11.8.sp, lineHeight = 16.5.sp)
+
+                Spacer(Modifier.height(10.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF070C17))
+                        .border(1.dp, EmeraldNeon.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .padding(11.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    str.proFeatureList.forEach { feat ->
+                        Text("✓  $feat", color = TextPrimary, fontSize = 11.sp, lineHeight = 15.sp)
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = {
+                        Toast.makeText(context, str.proTakoEmailCopied, Toast.LENGTH_SHORT).show()
+                        openUrl(SupportConfig.TAKO_SUPPORT_URL)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AmberVolt)
+                ) {
+                    Text(
+                        text = str.proManageBtn,
+                        color = Color.Black,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.5.sp
+                    )
+                }
 
                 Spacer(Modifier.height(10.dp))
                 Box(
@@ -2501,20 +2494,23 @@ fun ProSupporterDialog(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF070C17))
-                        .border(1.dp, if (linkedEmail.isNotBlank()) EmeraldNeon.copy(alpha = 0.45f) else CyberCyan.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                        .border(
+                            1.dp,
+                            if (linkedEmail.isNotBlank()) EmeraldNeon.copy(alpha = 0.45f) else CyberCyan.copy(alpha = 0.35f),
+                            RoundedCornerShape(12.dp)
+                        )
                         .padding(10.dp)
                 ) {
                     if (linkedEmail.isBlank()) {
                         Column {
                             Text(str.proGoogleHint, color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp)
                             Spacer(Modifier.height(8.dp))
-                            Button(
+                            OutlinedButton(
                                 onClick = { launchGooglePicker() },
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)
+                                shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text(str.proConnectGoogle, color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 11.5.sp)
+                                Text(str.proConnectGoogle, color = CyberCyan, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                             }
                         }
                     } else {
@@ -2545,200 +2541,21 @@ fun ProSupporterDialog(
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
-                ProLicenseManager.plans.chunked(2).forEachIndexed { rowIdx, pair ->
-                    if (rowIdx > 0) Spacer(Modifier.height(7.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        pair.forEach { plan ->
-                            val isSelected = selectedPlanId == plan.id
-                            val isHighlight = plan.id == "1Y" || plan.id == "LIFETIME"
-                            val cardAccent = if (plan.id == "LIFETIME") AmberVolt else if (plan.id == "1Y") EmeraldNeon else accent
-                            val badgeTxt = if (isIndonesian) plan.badgeId else plan.badgeEn
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (isSelected) cardAccent.copy(alpha = 0.16f) else Color(0xFF070C17))
-                                    .border(
-                                        width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) cardAccent else CardBorder,
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
-                                    .clickable { selectedPlanId = plan.id }
-                                    .padding(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = planTitle(plan.id),
-                                        color = TextPrimary,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .background(cardAccent.copy(alpha = if (isHighlight) 0.22f else 0.12f))
-                                            .padding(horizontal = 4.dp, vertical = 1.dp)
-                                    ) {
-                                        Text(
-                                            text = badgeTxt,
-                                            color = cardAccent,
-                                            fontSize = 7.5.sp,
-                                            fontWeight = FontWeight.Black,
-                                            fontFamily = FontFamily.Monospace
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.height(5.dp))
-                                Text(
-                                    text = if (isIndonesian) plan.priceIdr else plan.priceUsd,
-                                    color = cardAccent,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                                Text(
-                                    text = if (isIndonesian) "Global ${plan.priceUsd}*" else "ID ${plan.priceIdr}",
-                                    color = TextMuted,
-                                    fontSize = 9.5.sp,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(5.dp))
-                Text(str.proIntlFeeNote, color = TextMuted, fontSize = 9.5.sp, lineHeight = 13.sp)
-
-                Spacer(Modifier.height(8.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(Color(0xFF070C17))
-                        .border(1.dp, CardBorder, RoundedCornerShape(11.dp))
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    str.proFeatureList.forEach { feat ->
-                        Text("✓  $feat", color = TextPrimary, fontSize = 11.sp, lineHeight = 15.sp)
-                    }
-                }
-
-                if (proStatus.canStartTrial) {
-                    Spacer(Modifier.height(10.dp))
-                    Button(
-                        onClick = {
-                            if (ProLicenseManager.startFreeTrial()) {
-                                val next = ProLicenseManager.getStatus(forceRefresh = true)
-                                onStatusChanged(next)
-                                Toast.makeText(context, str.proTrialStarted, Toast.LENGTH_SHORT).show()
-                                onDismiss()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(11.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = accent)
-                    ) {
-                        Text(str.proStartTrial, color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
-                    }
-                }
-
                 Spacer(Modifier.height(9.dp))
-                Button(
-                    onClick = {
-                        if (linkedEmail.isBlank()) {
-                            Toast.makeText(context, str.proSyncNeedEmail, Toast.LENGTH_SHORT).show()
-                            launchGooglePicker()
-                            return@Button
-                        }
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("FramePulse Google Email", linkedEmail))
-                        Toast.makeText(context, str.proTakoEmailCopied, Toast.LENGTH_LONG).show()
-                        openUrl(ProLicenseManager.DONATE_URL_ID)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(11.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldNeon)
-                ) {
-                    Text(
-                        text = "${str.proPayTakoPrefix} • ${selectedPlan.priceIdr}",
-                        color = Color.Black,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 11.5.sp
-                    )
-                }
-
-                var showQrisDialog by remember { mutableStateOf(false) }
-                var showPresetDialog by remember { mutableStateOf(false) }
-                var showLeaderboardDialog by remember { mutableStateOf(false) }
-                var showAboutDialog by remember { mutableStateOf(false) }
-
-                Spacer(Modifier.height(7.dp))
-                Button(
-                    onClick = {
-                        if (linkedEmail.isBlank()) {
-                            Toast.makeText(context, str.proSyncNeedEmail, Toast.LENGTH_SHORT).show()
-                            launchGooglePicker()
-                            return@Button
-                        }
-                        showQrisDialog = true
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(11.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0EA5E9))
-                ) {
-                    Text(
-                        text = (if (isIndonesian) "Bayar QRIS Otomatis" else "Pay via QRIS (ID)") + " • ${selectedPlan.priceIdr}",
-                        color = Color.White,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 11.5.sp
-                    )
-                }
-
-                Spacer(Modifier.height(7.dp))
-                Button(
-                    onClick = { showPresetDialog = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(11.dp)
-                ) {
-                    Text(
-                        text = if (isIndonesian) "Preset Per-Game (Valorant, MLBB, PUBG...)"
-                        else "Per-Game Presets (Valorant, MLBB, PUBG...)",
-                        color = Color(0xFF34D399),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.5.sp
-                    )
-                }
-
-                if (showQrisDialog) {
-                    QrisPaymentDialog(
-                        email = linkedEmail,
-                        planLabel = selectedPlan.priceIdr,
-                        amountIdr = selectedPlan.amountIdr,
-                        onCheckPaid = {
-                            val activated = withContext(Dispatchers.IO) {
-                                ProLicenseManager.syncWithCloud(context, linkedEmail)
-                                ProLicenseManager.isProUnlocked()
-                            }
-                            if (activated) {
-                                onStatusChanged(ProLicenseManager.getStatus(forceRefresh = true))
-                            }
-                            activated
-                        },
-                        onDismiss = { showQrisDialog = false }
-                    )
-                }
-
-                Spacer(Modifier.height(7.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = { showPresetDialog = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(11.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
+                    ) {
+                        Text(
+                            if (isIndonesian) "Preset Game" else "Game Presets",
+                            color = EmeraldNeon,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        )
+                    }
                     Button(
                         onClick = { showLeaderboardDialog = true },
                         modifier = Modifier.weight(1f),
@@ -2746,7 +2563,7 @@ fun ProSupporterDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
                     ) {
                         Text(
-                            if (isIndonesian) "Leaderboard & Flex" else "Leaderboard & Card",
+                            "Leaderboard",
                             color = Color(0xFFFACC15),
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp
@@ -2758,150 +2575,39 @@ fun ProSupporterDialog(
                         shape = RoundedCornerShape(11.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
                     ) {
-                        Text("About & GitHub", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text("About", color = CyberCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     }
                 }
 
                 if (showLeaderboardDialog) {
-                    val ownerNow = ProLicenseManager.isOwnerEmail(linkedEmail)
+                    val ownerNow = SupportConfig.isOwnerEmail(linkedEmail)
                     LeaderboardDialog(
                         email = linkedEmail,
-                        isPro = ProLicenseManager.isProUnlocked() || ownerNow,
                         isOwner = ownerNow,
                         onDismiss = { showLeaderboardDialog = false }
                     )
                 }
                 if (showAboutDialog) {
                     AboutAppDialog(
-                        isOwner = ProLicenseManager.isOwnerEmail(linkedEmail),
+                        isOwner = SupportConfig.isOwnerEmail(linkedEmail),
                         onDismiss = { showAboutDialog = false }
                     )
                 }
                 if (showPresetDialog) {
                     GamePresetDialog(
-                        isPro = ProLicenseManager.isProUnlocked(),
                         onApplied = onPresetApplied,
                         onDismiss = { showPresetDialog = false }
                     )
                 }
 
-                if (ProLicenseManager.DONATE_URL_GLOBAL.startsWith("https://")) {
-                    Spacer(Modifier.height(7.dp))
-                    Button(
-                        onClick = {
-                            if (linkedEmail.isBlank()) {
-                                Toast.makeText(context, str.proSyncNeedEmail, Toast.LENGTH_SHORT).show()
-                                launchGooglePicker()
-                                return@Button
-                            }
-                            openUrl(ProLicenseManager.buildGlobalCheckoutUrl(linkedEmail))
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(11.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0369A1))
-                    ) {
-                        Text(
-                            text = "${str.proPayGlobalPrefix} • ${selectedPlan.priceUsd}",
-                            color = TextPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.5.sp
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(7.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(0.9f),
-                        shape = RoundedCornerShape(11.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = CardSurfaceHigh)
-                    ) {
-                        Text(str.proCloseBtn, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
-                    }
-                    Button(
-                        enabled = !isSyncing,
-                        onClick = { triggerCloudSync() },
-                        modifier = Modifier.weight(1.3f),
-                        shape = RoundedCornerShape(11.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AmberVolt)
-                    ) {
-                        Text(
-                            text = if (isSyncing) str.proSyncing else str.proSyncStatusBtn,
-                            color = Color.Black,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 11.5.sp
-                        )
-                    }
-                }
-
-                if (feedbackMsg.isNotBlank()) {
-                    Spacer(Modifier.height(7.dp))
-                    Text(feedbackMsg, color = feedbackColor, fontSize = 11.sp, fontWeight = FontWeight.Bold, lineHeight = 15.sp)
-                }
-
                 Spacer(Modifier.height(10.dp))
-                Text(
-                    text = if (showManualKey) "▾ ${str.proManualToggle}" else "▸ ${str.proManualToggle}",
-                    color = TextMuted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showManualKey = !showManualKey }
-                        .padding(vertical = 4.dp)
-                )
-                if (showManualKey) {
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedTextField(
-                            value = keyInput,
-                            onValueChange = { keyInput = it },
-                            placeholder = { Text(str.proKeyPlaceholder, color = TextMuted, fontSize = 11.sp) },
-                            singleLine = true,
-                            textStyle = TextStyle(color = TextPrimary, fontFamily = FontFamily.Monospace, fontSize = 11.sp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = AmberVolt,
-                                unfocusedBorderColor = CardBorder,
-                                focusedContainerColor = Color(0xFF070C17),
-                                unfocusedContainerColor = Color(0xFF070C17)
-                            ),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Button(
-                            onClick = {
-                                when (val res = ProLicenseManager.redeemKey(keyInput)) {
-                                    is ProLicenseManager.RedeemResult.Success -> {
-                                        val next = ProLicenseManager.getStatus(forceRefresh = true)
-                                        onStatusChanged(next)
-                                        Toast.makeText(context, str.proKeySuccess, Toast.LENGTH_LONG).show()
-                                        onDismiss()
-                                    }
-                                    is ProLicenseManager.RedeemResult.Expired -> {
-                                        feedbackMsg = "${str.proKeyExpired} (${res.expiryLabel})"
-                                        feedbackColor = AmberVolt
-                                    }
-                                    ProLicenseManager.RedeemResult.Invalid -> {
-                                        feedbackMsg = str.proKeyInvalid
-                                        feedbackColor = CrimsonAccent
-                                    }
-                                }
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AmberVolt),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
-                        ) {
-                            Text(str.proActivateBtn, color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
-                        }
-                    }
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(11.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CardSurfaceHigh)
+                ) {
+                    Text(str.proCloseBtn, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                 }
             }
         }
@@ -2936,7 +2642,6 @@ fun ToggleRow(
     label: String,
     checked: Boolean,
     accent: Color,
-    proLocked: Boolean = false,
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
@@ -2952,10 +2657,6 @@ fun ToggleRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(label, color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f, fill = false))
-            if (proLocked) {
-                Spacer(Modifier.width(6.dp))
-                ProTagPill()
-            }
         }
         Spacer(Modifier.width(8.dp))
         Switch(
@@ -2973,7 +2674,6 @@ fun SensorToggleRow(
     valueColor: Color,
     checked: Boolean,
     accent: Color,
-    proLocked: Boolean = false,
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
@@ -2987,10 +2687,6 @@ fun SensorToggleRow(
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                if (proLocked) {
-                    Spacer(Modifier.width(6.dp))
-                    ProTagPill()
-                }
             }
             Spacer(Modifier.height(2.dp))
             Box(

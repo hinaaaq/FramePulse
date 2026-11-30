@@ -99,11 +99,14 @@ jobs:
           VT_NOTE: ${{ steps.pkg.outputs.vt_status }}
         run: |
           {
-            echo "## FramePulse ${TAG} (Stable Release)"
+            echo "## FramePulse ${TAG} — 100% Free Edition (Stable Release)"
+            echo ""
+            echo "- **100% Gratis Selamanya Tanpa Langganan & Tanpa Iklan** — seluruh 7 tema warna aplikasi, 5 aksen neon HUD, sensor SurfaceFlinger/Shizuku, dan ekspor Benchmark CSV/PNG terbuka penuh untuk semua pengguna."
+            echo "- Jika aplikasi ini bermanfaat buat sesi gaming kamu, boleh traktir dev buat jajan secara sukarela lewat [Tako ☕](https://tako.id/Lazyperson)."
             echo ""
             echo "### Cara Pasang & Update"
             echo "1. Unduh file **\`${APK}\`** di bawah ini dan langsung pasang (tanpa perlu root)."
-            echo "2. **Update Tanpa Uninstall:** File APK ini ditandatangani dengan kunci rilis permanen. Untuk pembaruan versi berikutnya, cukup pasang APK baru langsung di atas versi sebelumnya — seluruh pengaturan, tema, lisensi, dan riwayat benchmark tetap tersimpan."
+            echo "2. **Update Tanpa Uninstall:** File APK ini ditandatangani dengan kunci rilis permanen. Cukup pasang APK baru langsung di atas versi sebelumnya — seluruh pengaturan HUD, tema, dan riwayat benchmark tetap tersimpan."
             echo ""
             echo "### Verifikasi Keamanan & Integritas"
             echo "- **SHA-256:** \`${SHA}\`"

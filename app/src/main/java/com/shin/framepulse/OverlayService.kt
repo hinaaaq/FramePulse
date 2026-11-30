@@ -33,6 +33,7 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -44,6 +45,7 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class OverlayService : Service() {
 
@@ -55,6 +57,8 @@ class OverlayService : Service() {
         const val ACTION_QUICK_BOOST = "com.shin.framepulse.QUICK_BOOST"
         private const val CHANNEL_ID = "framepulse_overlay_channel"
         private const val NOTIF_ID = 1001
+        private const val EXIT_DEBOUNCE_TICKS = 5
+        private const val NEVER_OPENED_TIMEOUT_MS = 60_000L
 
         private const val COL_FPS_GOOD = 0xFF22C55E.toInt()
         private const val COL_FPS_MID = 0xFFFACC15.toInt()
@@ -182,17 +186,8 @@ class OverlayService : Service() {
         if (isRunning && activeInstance === this) {
             mainHandler.post {
                 refreshCachedScreenBounds()
-                val land = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
-                layoutParams.x = Prefs.getPosX(land)
-                layoutParams.y = Prefs.getPosY(land)
-                clampPositionToScreen()
-                rootContainer?.let {
-                    if (it.isAttachedToWindow) {
-                        try {
-                            windowManager.updateViewLayout(it, layoutParams)
-                        } catch (_: Exception) {}
-                    }
-                }
+                applyFractionPosition(newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE)
+                pushLayoutParams()
             }
         }
     }
@@ -482,9 +477,6 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            val land = isLandscape()
-            x = Prefs.getPosX(land)
-            y = Prefs.getPosY(land)
             alpha = 1.0f
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -496,6 +488,7 @@ class OverlayService : Service() {
         var initialTouchX = 0f
         var initialTouchY = 0f
         var lastTapTimeMs = 0L
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
         var preMiniLayout = if (Prefs.layoutMode == Prefs.LAYOUT_MINI) Prefs.LAYOUT_HORIZONTAL else Prefs.layoutMode
         startAutoVisibilityWatcher()
         var moved = false
@@ -510,39 +503,36 @@ class OverlayService : Service() {
                     initialTouchX = event.rawX
                     initialTouchY = event.rawY
                     moved = false
+                    isDraggingHud = true
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - initialTouchX).toInt()
                     val dy = (event.rawY - initialTouchY).toInt()
-                    if (abs(dx) > 6 || abs(dy) > 6) moved = true
-                    layoutParams.x = initialX + dx
-                    layoutParams.y = initialY + dy
-                    clampPositionToScreen()
-                    rootContainer?.let {
-                        if (it.isAttachedToWindow) {
-                            try {
-                                windowManager.updateViewLayout(it, layoutParams)
-                            } catch (_: Exception) {}
-                        }
+                    // Finger jitter below the platform touch slop is still a tap, never a drag.
+                    if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) moved = true
+                    if (moved) {
+                        layoutParams.x = initialX + dx
+                        layoutParams.y = initialY + dy
+                        clampPositionToScreen()
+                        pushLayoutParams()
                     }
                     true
                 }
+                MotionEvent.ACTION_CANCEL -> {
+                    isDraggingHud = false
+                    false
+                }
                 MotionEvent.ACTION_UP -> {
+                    isDraggingHud = false
                     if (moved) {
                         if (Prefs.snapToEdge) {
                             snapToNearestEdge()
                         } else {
                             clampPositionToScreen()
                         }
-                        Prefs.setPos(isLandscape(), layoutParams.x, layoutParams.y)
-                        rootContainer?.let {
-                            if (it.isAttachedToWindow) {
-                                try {
-                                    windowManager.updateViewLayout(it, layoutParams)
-                                } catch (_: Exception) {}
-                            }
-                        }
+                        saveFractionPosition()
+                        pushLayoutParams()
                     } else {
                         val nowTap = System.currentTimeMillis()
                         if (nowTap - lastTapTimeMs < 320L) {
@@ -581,8 +571,58 @@ class OverlayService : Service() {
         }
 
         refreshCachedScreenBounds()
-        clampPositionToScreen()
+        applyFractionPosition(isLandscape())
+        // Keep the HUD anchored to its saved fraction (and fully on-screen) whenever its own size changes.
+        rootContainer?.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, orr, ob ->
+            if ((r - l) != (orr - ol) || (b - t) != (ob - ot)) {
+                if (!isDraggingHud) {
+                    applyFractionPosition(isLandscape())
+                    pushLayoutParams()
+                }
+            }
+        }
         windowManager.addView(rootContainer, layoutParams)
+    }
+
+    @Volatile
+    private var isDraggingHud = false
+
+    private fun pushLayoutParams() {
+        rootContainer?.let {
+            if (it.isAttachedToWindow) {
+                try {
+                    windowManager.updateViewLayout(it, layoutParams)
+                } catch (_: Exception) {}
+            }
+        }
+    }
+
+    private fun hudViewSize(): Pair<Int, Int> {
+        val density = resources.displayMetrics.density
+        val w = rootContainer?.width?.takeIf { it > 0 } ?: (120 * density).toInt()
+        val h = rootContainer?.height?.takeIf { it > 0 } ?: (40 * density).toInt()
+        return w to h
+    }
+
+    /** Moves the HUD to the saved fractional position of the given orientation, clamped on-screen. */
+    private fun applyFractionPosition(land: Boolean) {
+        val (screenW, screenH) = getScreenBoundsPx()
+        val (viewW, viewH) = hudViewSize()
+        val maxX = (screenW - viewW).coerceAtLeast(0)
+        val maxY = (screenH - viewH).coerceAtLeast(0)
+        layoutParams.x = (Prefs.getPosFractionX(land) * maxX).roundToInt().coerceIn(0, maxX)
+        layoutParams.y = (Prefs.getPosFractionY(land) * maxY).roundToInt().coerceIn(0, maxY)
+    }
+
+    /** Persists the current free position as a screen fraction for the active orientation only. */
+    private fun saveFractionPosition() {
+        val (screenW, screenH) = getScreenBoundsPx()
+        val (viewW, viewH) = hudViewSize()
+        val maxX = (screenW - viewW).coerceAtLeast(0)
+        val maxY = (screenH - viewH).coerceAtLeast(0)
+        val fx = if (maxX > 0) layoutParams.x.toFloat() / maxX else 0f
+        val fy = if (maxY > 0) layoutParams.y.toFloat() / maxY else 0f
+        Prefs.setPosFraction(isLandscape(), fx, fy)
     }
 
     private fun resolveHudTypeface(): Typeface {
@@ -625,10 +665,8 @@ class OverlayService : Service() {
     }
 
     private fun clampPositionToScreen() {
-        val density = resources.displayMetrics.density
         val (screenW, screenH) = getScreenBoundsPx()
-        val viewW = rootContainer?.width?.takeIf { it > 0 } ?: (120 * density).toInt()
-        val viewH = rootContainer?.height?.takeIf { it > 0 } ?: (40 * density).toInt()
+        val (viewW, viewH) = hudViewSize()
         val maxX = (screenW - viewW).coerceAtLeast(0)
         val maxY = (screenH - viewH).coerceAtLeast(0)
         layoutParams.x = layoutParams.x.coerceIn(0, maxX)
@@ -642,13 +680,11 @@ class OverlayService : Service() {
     private fun effectiveIntervalMs(): Long = Prefs.updateIntervalMs.coerceIn(250L, 2000L)
 
     private fun getThemeAccent(): Int {
-        val mode = Prefs.themeMode
-        val pro = ProLicenseManager.isProUnlocked() || ProLicenseManager.isOwnerEmail(Prefs.linkedGoogleEmail)
-        return when {
-            mode == Prefs.THEME_EMERALD -> 0xFF10B981.toInt()
-            pro && mode == Prefs.THEME_CRIMSON -> 0xFFF43F5E.toInt()
-            pro && mode == Prefs.THEME_AMBER -> 0xFFFBBF24.toInt()
-            pro && mode == Prefs.THEME_VIOLET -> 0xFFA855F7.toInt()
+        return when (Prefs.themeMode) {
+            Prefs.THEME_EMERALD -> 0xFF10B981.toInt()
+            Prefs.THEME_CRIMSON -> 0xFFF43F5E.toInt()
+            Prefs.THEME_AMBER -> 0xFFFBBF24.toInt()
+            Prefs.THEME_VIOLET -> 0xFFA855F7.toInt()
             else -> 0xFF38BDF8.toInt()
         }
     }
@@ -728,17 +764,8 @@ class OverlayService : Service() {
             if (Prefs.showQuickButtons && !isTouchLocked) View.VISIBLE else View.GONE
 
         refreshCachedScreenBounds()
-        val land = isLandscape()
-        layoutParams.x = Prefs.getPosX(land)
-        layoutParams.y = Prefs.getPosY(land)
-        clampPositionToScreen()
-        rootContainer?.let {
-            if (it.isAttachedToWindow) {
-                try {
-                    windowManager.updateViewLayout(it, layoutParams)
-                } catch (_: Exception) {}
-            }
-        }
+        applyFractionPosition(isLandscape())
+        pushLayoutParams()
     }
 
     private fun setTouchLocked(locked: Boolean) {
@@ -763,13 +790,7 @@ class OverlayService : Service() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
             layoutParams.alpha = 1.0f
         }
-        rootContainer?.let {
-            if (it.isAttachedToWindow) {
-                try {
-                    windowManager.updateViewLayout(it, layoutParams)
-                } catch (_: Exception) {}
-            }
-        }
+        pushLayoutParams()
         refreshNotificationNow(lastTelemetry)
     }
 
@@ -819,6 +840,7 @@ class OverlayService : Service() {
             if (Prefs.showCpu) entries.add(Triple("C ", "${data.cpuLoadPercent}%", Color.WHITE))
             if (Prefs.showGpu && data.gpuLoadPercent != null) entries.add(Triple("G ", "${data.gpuLoadPercent}%", COL_GPU))
             if (Prefs.showBatteryPct) entries.add(Triple("", "${data.batteryPercent}%", COL_EMERALD))
+            if (Prefs.showPing) entries.add(pingEntry(data, compact = true))
         } else {
             if (Prefs.showFps) {
                 val lowPart = if (data.isTrueGameFps && data.onePercentLowFps > 0 && Prefs.showFrameTime) {
@@ -857,6 +879,7 @@ class OverlayService : Service() {
             if (Prefs.showNet) {
                 entries.add(Triple("NET ", "↓${data.netDownKbps.toInt()}K", COL_EMERALD))
             }
+            if (Prefs.showPing) entries.add(pingEntry(data, compact = false))
         }
 
         if (entries.isEmpty()) {
@@ -901,6 +924,17 @@ class OverlayService : Service() {
             val scaleMax = if (Prefs.graphMaxFps > 0) Prefs.graphMaxFps else data.displayRefreshHz
             sparklineView?.updateData(hist, accent, scaleMax)
         }
+    }
+
+    private fun pingEntry(data: TelemetryData, compact: Boolean): Triple<String, String, Int> {
+        if (data.pingMs < 0) return Triple(if (compact) "" else "PING ", "--", COL_TEXT_SUB)
+        val col = when {
+            data.pingMs <= 60 -> COL_FPS_GOOD
+            data.pingMs <= 120 -> COL_FPS_MID
+            else -> COL_FPS_LOW
+        }
+        val text = if (compact) "${data.pingMs}ms" else "${data.pingMs}ms ±${data.jitterMs.coerceAtLeast(0)}"
+        return Triple(if (compact) "" else "PING ", text, col)
     }
 
     private fun maybeRefreshNotification(data: TelemetryData) {
@@ -996,7 +1030,13 @@ class OverlayService : Service() {
             isRunning = false
             isTouchLocked = false
             syncQsTile()
-            Thread { try { GameBooster.shutdownSafely() } catch (_: Throwable) {} }.start()
+            val appCtx = applicationContext
+            Thread {
+                try { GameBooster.shutdownSafely() } catch (_: Throwable) {}
+                // HUD gone → release WifiLock and undo every temporary session tweak.
+                try { GameLauncher.restoreAll(appCtx) } catch (_: Throwable) {}
+                try { NetworkStabilizer.deactivate(); NetworkStabilizer.manualOn = false } catch (_: Throwable) {}
+            }.start()
         }
         mainHandler.removeCallbacksAndMessages(null)
         monitor.stop()
@@ -1022,6 +1062,70 @@ class OverlayService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    // ---- Auto-restore when the launched game session ends ----
+    private var trackedSessionStartMs = 0L
+    private var sessionSeenGame = false
+    private var sessionAwayTicks = 0
+    private val sessionRestoring = AtomicBoolean(false)
+
+    /**
+     * Called once per second. Debounced (≈5 s away from the game) so pulling the notification
+     * shade or a short permission popup never tears the tweaks down prematurely.
+     */
+    private fun checkGameSessionExit() {
+        if (!Prefs.sessionActive) {
+            trackedSessionStartMs = 0L
+            return
+        }
+        val start = Prefs.sessionStartMs
+        if (start != trackedSessionStartMs) {
+            trackedSessionStartMs = start
+            sessionSeenGame = false
+            sessionAwayTicks = 0
+        }
+        val gamePkg = Prefs.sessionPackage
+        val fg = TelemetryHub.activeForegroundPkg.orEmpty()
+        when {
+            gamePkg.isBlank() -> sessionAwayTicks = EXIT_DEBOUNCE_TICKS
+            fg == gamePkg -> {
+                sessionSeenGame = true
+                sessionAwayTicks = 0
+            }
+            fg.isBlank() || fg == "com.android.systemui" -> Unit // unknown / transient: neither away nor back
+            else -> {
+                val neverOpened = System.currentTimeMillis() - start > NEVER_OPENED_TIMEOUT_MS
+                if (sessionSeenGame || neverOpened) sessionAwayTicks++
+            }
+        }
+        if (sessionAwayTicks >= EXIT_DEBOUNCE_TICKS && sessionRestoring.compareAndSet(false, true)) {
+            val stopHudAfter = Prefs.sessionStartedHud
+            val appCtx = applicationContext
+            workerExecutor.execute {
+                val done = try { GameLauncher.restoreAll(appCtx) } catch (_: Throwable) { false }
+                mainHandler.post {
+                    sessionRestoring.set(false)
+                    sessionAwayTicks = 0
+                    val isId = AppStrings.resolveLangCode() == "id"
+                    Toast.makeText(
+                        this,
+                        if (done) {
+                            if (isId) "Sesi game selesai — semua tweak sementara dipulihkan"
+                            else "Game session ended — temporary tweaks restored"
+                        } else {
+                            if (isId) "Sebagian tweak belum bisa dipulihkan (cek Shizuku)"
+                            else "Some tweaks could not be restored yet (check Shizuku)"
+                        },
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    if (done && stopHudAfter && isRunning && activeInstance === this) {
+                        Prefs.sessionStartedHud = false
+                        stopSelf()
+                    }
+                }
+            }
+        }
+    }
 
     private var lastThermalWarnMs = 0L
     private var thermalPulseToggle = false
@@ -1055,6 +1159,8 @@ class OverlayService : Service() {
                         container.visibility = View.VISIBLE
                     }
                 }
+
+                checkGameSessionExit()
 
                 val latest = TelemetryHub.latest
                 val isHot = latest.batteryTempC >= 42.0f ||

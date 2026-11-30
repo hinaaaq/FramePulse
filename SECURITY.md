@@ -10,9 +10,9 @@ FramePulse dirancang sebagai utilitas telemetri sistem Android yang transparan d
 ## Prinsip Keamanan Aplikasi
 - **Tanpa Root:** Tidak meminta akses `su` atau memodifikasi partisi sistem.
 - **Aman untuk Sistem:** Tidak menjalankan `am kill-all` atau skrip pembersih RAM agresif; seluruh perintah Shizuku menggunakan sanitasi ketat dan *timeout watchdog*.
-- **Trafik Terenkripsi:** `usesCleartextTraffic="false"` aktif secara eksplisit; seluruh komunikasi API dan pembaruan rilis tervalidasi lewat HTTPS.
-- **Lisensi Kriptografis:** Aktivasi Supporter Pass diverifikasi menggunakan tanda tangan digital **ECDSA P-256** (kunci privat disimpan aman di Cloudflare Worker Secrets, tidak pernah ada di repositori).
-- **Anti-Cheat Leaderboard:** Skor benchmark divalidasi di sisi klien dan server dari hasil rekaman asli (*Session Benchmark Recorder* minimal 15 detik).
+- **Trafik Terenkripsi:** `usesCleartextTraffic="false"` aktif secara eksplisit; seluruh komunikasi API dan pembaruan rilis tervalidasi lewat HTTPS dengan *host allowlist*.
+- **100% Gratis Tanpa SDK Iklan/Pembayaran:** Tidak menyertakan SDK iklan, pelacak pihak ketiga, maupun pemrosesan pembayaran di dalam aplikasi.
+- **Anti-Cheat Leaderboard:** Skor benchmark divalidasi secara kriptografis (`SHA-256`) di sisi klien dan server dari hasil rekaman asli (*Session Benchmark Recorder* minimal 15 detik).
 
 ## Melaporkan Celah Keamanan
 Mohon **jangan** membuka Issue publik untuk celah keamanan sensitif. Gunakan fitur [GitHub Private Vulnerability Reporting](https://github.com/hinaaaq/FramePulse/security/advisories/new) agar temuan dapat ditangani secara bertanggung jawab sebelum dipublikasikan.

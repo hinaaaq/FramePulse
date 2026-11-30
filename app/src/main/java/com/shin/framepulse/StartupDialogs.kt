@@ -129,21 +129,19 @@ fun WhatsNewUpdateDialog(
     }
     val items = if (isId) {
         listOf(
+            "• 100% Gratis Tanpa Langganan: Seluruh tema aplikasi, aksen neon HUD, sensor, dan Shizuku Tweaks kini terbuka gratis penuh!",
             "• Shizuku Pro Tweaks: Smart Standby Bucket, Lock Refresh Rate (60/90Hz), Gaming Visual Mode (Blur OFF / 0.5x), dan Deep ART Compile.",
-            "• Thermal Warning HUD: Peringatan otomatis di layar saat suhu baterai >= 42.0°C.",
-            "• Quick Collapse HUD: Ketuk 2x pada HUD melayang untuk langsung mengecil ke mode Mini.",
-            "• Auto-Show HUD: Otomatis sembunyi di Home screen dan muncul saat masuk game.",
-            "• Benchmark Pro: Metrik Frametime (ms), Stutter Counter, Export CSV, dan Simpan Card PNG ke Galeri.",
-            "• Update Checker Pro: Popup changelog otomatis, info ukuran APK, dan tombol Lewati Versi."
+            "• Live 1% Low & Thermal Guard: Pantau 1% Low FPS real-time + peringatan suhu & status throttling perangkat keras.",
+            "• Quick Collapse & Auto-Show HUD: Ketuk 2x HUD ke mode Mini, serta sembunyi otomatis di luar game.",
+            "• Benchmark & Export: Frametime (ms), Stutter Counter, perbandingan Delta sesi, Export CSV, dan Simpan Card PNG."
         )
     } else {
         listOf(
-            "• Shizuku Pro Tweaks: Smart Standby Bucket, Refresh Rate Lock (60/90Hz), Gaming Visual Mode (Blur OFF / 0.5x), and Deep ART Compile.",
-            "• HUD Thermal Warning: Automatic visual alert when battery temperature reaches >= 42.0°C.",
-            "• Quick Collapse HUD: Double-tap the floating HUD to toggle Mini mode instantly.",
-            "• Auto-Show HUD: Automatically hides on Home screen and appears when launching games.",
-            "• Benchmark Pro: Frametime (ms), Stutter Counter, CSV Export, and PNG Result Card saved to Gallery.",
-            "• Pro Update Checker: Auto changelog popup, APK size info, and Skip Version option."
+            "• 100% Free — Zero Subscriptions: Every app theme, neon HUD accent, telemetry sensor, and Shizuku tweak is unlocked for free!",
+            "• Shizuku Tweaks: Smart Standby Bucket, Refresh Rate Lock (60/90Hz), Gaming Visual Mode (Blur OFF / 0.5x), and Deep ART Compile.",
+            "• Live 1% Low & Thermal Guard: Real-time 1% Low FPS + hardware thermal status & >=42.0°C HUD alert.",
+            "• Quick Collapse & Auto-Show HUD: Double-tap HUD for Mini mode, plus smart auto-hide outside games.",
+            "• Benchmark & Export: Frametime (ms), Stutter Counter, session Delta comparison, CSV Export, and PNG Card."
         )
     }
     val btnLabel = if (isId) "Mantap, Lanjut" else "Got It"

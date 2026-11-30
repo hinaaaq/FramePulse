@@ -56,9 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Locale
 
 private data class OnboardingPage(
@@ -95,23 +93,23 @@ fun WelcomeOnboardingScreen(
                 ),
                 OnboardingPage(
                     badge = "100%",
-                    title = "Semua Fitur Inti Gratis",
-                    subtitle = "Seluruh metrik HUD profesional dan optimasi game terbuka penuh tanpa iklan atau paywall.",
+                    title = "100% Gratis Tanpa Langganan",
+                    subtitle = "Seluruh metrik HUD, 7 tema warna, dan optimasi game terbuka penuh selamanya tanpa iklan atau langganan.",
                     bullets = listOf(
                         "HUD lengkap: FPS, 1% Low, CPU, GPU, RAM, Watt & Net",
-                        "Bebas pilih gaya HUD, grafik real-time & interval cepat",
-                        "Preset per-game, Shizuku Tweaks & Benchmark Recorder gratis"
+                        "Semua 7 tema global, 5 aksen neon & grafik Bezier terbuka gratis",
+                        "Preset per-game, Shizuku Tweaks & Benchmark Recorder aktif penuh"
                     ),
                     accent = Color(0xFF10B981)
                 ),
                 OnboardingPage(
                     badge = "G",
-                    title = "Hubungkan Akun Google",
-                    subtitle = "Tautkan akun Google untuk pengalaman penuh dan sinkronisasi otomatis.",
+                    title = "Hubungkan Akun Google (Opsional)",
+                    subtitle = "Tautkan akun Google jika kamu ingin masuk ke papan peringkat global.",
                     bullets = listOf(
                         "Kirim & simpan skor benchmark ke Verified Global Leaderboard",
-                        "Sinkronisasi otomatis status Supporter Pass (Donate Dev)",
-                        "Pemulihan status perangkat otomatis saat reinstall aplikasi"
+                        "Klaim identitas nickname kamu agar tidak dipakai pemain lain",
+                        "100% opsional — semua fitur HUD berjalan penuh tanpa login"
                     ),
                     accent = Color(0xFF60A5FA)
                 )
@@ -131,23 +129,23 @@ fun WelcomeOnboardingScreen(
                 ),
                 OnboardingPage(
                     badge = "100%",
-                    title = "All Core Features Free",
-                    subtitle = "Every telemetry sensor, HUD layout, and Shizuku performance tool is unlocked with zero ads.",
+                    title = "100% Free — No Subscriptions",
+                    subtitle = "Every telemetry sensor, HUD layout, color theme, and Shizuku performance tool is unlocked forever with zero ads.",
                     bullets = listOf(
                         "Full HUD: FPS, 1% Low, CPU, GPU, RAM, Power Draw & Network",
-                        "All HUD styles, live Bezier sparkline & fast 0.25s refresh",
+                        "All 7 global themes, 5 neon accents & live Bezier sparkline unlocked",
                         "Per-game presets, Shizuku Tweaks & Benchmark Recorder included"
                     ),
                     accent = Color(0xFF10B981)
                 ),
                 OnboardingPage(
                     badge = "G",
-                    title = "Link Google Account",
-                    subtitle = "Optional account link for global rankings and automatic Supporter sync.",
+                    title = "Link Google Account (Optional)",
+                    subtitle = "Optional account link for submitting verified scores to the Global Leaderboard.",
                     bullets = listOf(
                         "Submit verified benchmark sessions to the Global Leaderboard",
-                        "Instant cloud sync for voluntary Supporter Pass perks",
-                        "Seamless restoration across app updates or reinstalls"
+                        "Protect your leaderboard nickname per game",
+                        "100% optional — all HUD & Shizuku features work offline without login"
                     ),
                     accent = Color(0xFF60A5FA)
                 )
@@ -166,13 +164,7 @@ fun WelcomeOnboardingScreen(
             if (picked.isNotBlank()) {
                 val normalized = picked.lowercase(Locale.US)
                 Prefs.linkedGoogleEmail = normalized
-                ProLicenseManager.getStatus(forceRefresh = true)
                 scope.launch {
-                    if (ProLicenseManager.isCloudConfigured()) {
-                        withContext(Dispatchers.IO) {
-                            runCatching { ProLicenseManager.syncWithCloud(context, normalized) }
-                        }
-                    }
                     isSigningIn = false
                     Toast.makeText(
                         context,
@@ -365,9 +357,9 @@ fun WelcomeOnboardingScreen(
                         ) {
                             Text(
                                 text = if (isId) {
-                                    "Catatan: Kamu tetap bisa memakai semua fitur telemetri & HUD tanpa login. Akun Google hanya diperlukan untuk Global Leaderboard & sinkronisasi Supporter Pass."
+                                    "Catatan: Semua fitur HUD, tema, & Shizuku Tweaks 100% gratis tanpa login. Akun Google hanya opsional untuk Global Leaderboard."
                                 } else {
-                                    "Note: All HUD telemetry & performance tools work offline without login. Linking Google is only needed for Global Leaderboard & Supporter Pass sync."
+                                    "Note: All HUD telemetry, themes, & Shizuku tools work 100% free offline without login. Linking Google is only optional for the Global Leaderboard."
                                 },
                                 color = Color(0xFFFCD34D),
                                 fontSize = 12.sp,

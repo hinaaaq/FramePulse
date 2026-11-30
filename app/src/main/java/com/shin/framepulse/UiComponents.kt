@@ -256,36 +256,16 @@ fun StatusDotPill(label: String, color: Color) {
 }
 
 @Composable
-fun ProTagPill(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(AmberVolt.copy(alpha = 0.18f))
-            .border(1.dp, AmberVolt.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 4.dp, vertical = 0.5.dp)
-    ) {
-        Text(
-            text = "SUP",
-            color = AmberVolt,
-            fontSize = 7.5.sp,
-            fontWeight = FontWeight.Black,
-            fontFamily = FontFamily.Monospace
-        )
-    }
-}
-
-@Composable
 fun PillChip(
     label: String,
     selected: Boolean,
     accent: Color = CyberCyan,
     swatchColor: Color? = null,
-    locked: Boolean = false,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val bg = if (selected) accent.copy(alpha = 0.18f) else Color(0xFF080E1B)
-    val border = if (selected) accent else if (locked) AmberVolt.copy(alpha = 0.25f) else CardBorder
+    val border = if (selected) accent else CardBorder
     val txtColor = if (selected) accent else TextSecondary
 
     Row(
@@ -314,10 +294,6 @@ fun PillChip(
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1
         )
-        if (locked) {
-            Spacer(Modifier.width(4.dp))
-            ProTagPill()
-        }
     }
 }
 
@@ -454,7 +430,8 @@ fun HudLivePreviewBox(
     sBatt: Boolean,
     sWatt: Boolean,
     sNet: Boolean,
-    maxScaleFps: Int
+    maxScaleFps: Int,
+    sPing: Boolean = false
 ) {
     val effectiveAlpha = if (hudStyle == Prefs.STYLE_MINIMAL) 0f else bgAlpha / 255f
     val corner = when (hudStyle) {
@@ -510,6 +487,7 @@ fun HudLivePreviewBox(
                 add(Triple("PWR ", String.format(Locale.US, "%s%.1fW", sign, telemetry.powerWatts), if (telemetry.isCharging) EmeraldNeon else AmberVolt))
             }
             if (sNet) add(Triple("NET ", "↓${telemetry.netDownKbps.toInt()}K", EmeraldNeon))
+            if (sPing) add(Triple("PING ", if (telemetry.pingMs >= 0) "${telemetry.pingMs}ms ±${telemetry.jitterMs.coerceAtLeast(0)}" else "--", EmeraldNeon))
         }
     }.ifEmpty { listOf(Triple("FPS ", "${telemetry.fps}", fpsColor)) }
 
@@ -806,6 +784,25 @@ fun NavVectorIcon(index: Int, tint: Color, selected: Boolean = false, modifier: 
                     drawLine(tint, Offset(w * 0.08f, h * f), Offset(w * 0.22f, h * f), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
                     drawLine(tint, Offset(w * 0.78f, h * f), Offset(w * 0.92f, h * f), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
                 }
+            }
+            4 -> {
+                // Gamepad (Games launcher)
+                val body = Path().apply {
+                    moveTo(w * 0.22f, h * 0.32f)
+                    lineTo(w * 0.78f, h * 0.32f)
+                    cubicTo(w * 0.96f, h * 0.32f, w * 0.98f, h * 0.80f, w * 0.84f, h * 0.80f)
+                    cubicTo(w * 0.74f, h * 0.80f, w * 0.70f, h * 0.66f, w * 0.62f, h * 0.66f)
+                    lineTo(w * 0.38f, h * 0.66f)
+                    cubicTo(w * 0.30f, h * 0.66f, w * 0.26f, h * 0.80f, w * 0.16f, h * 0.80f)
+                    cubicTo(w * 0.02f, h * 0.80f, w * 0.04f, h * 0.32f, w * 0.22f, h * 0.32f)
+                    close()
+                }
+                if (selected) drawPath(body, color = tint.copy(alpha = 0.2f))
+                drawPath(body, color = tint, style = Stroke(sw, join = StrokeJoin.Round))
+                drawLine(tint, Offset(w * 0.27f, h * 0.49f), Offset(w * 0.43f, h * 0.49f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.35f, h * 0.41f), Offset(w * 0.35f, h * 0.57f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawCircle(tint, radius = w * 0.045f, center = Offset(w * 0.63f, h * 0.45f))
+                drawCircle(tint, radius = w * 0.045f, center = Offset(w * 0.73f, h * 0.54f))
             }
             else -> {
                 // Shield / Diagnostics (Setup)
