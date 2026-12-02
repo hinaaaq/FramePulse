@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.2.4] - 2026-12-02
+## [1.3.0] - 2026-12-02
 
 ### Added
 - **Network Stabilizer** (`NetworkStabilizer.kt`): Wi-Fi Low-Latency Lock (tanpa Shizuku), matikan scan Wi-Fi latar belakang, Background Data Guard (`netpolicy restrict-background` + whitelist UID game & FramePulse), Quick Private DNS (Default / Cloudflare / Google + pulihkan). Semua state asli disimpan di `Prefs` sebelum diubah dan dipulihkan otomatis (termasuk setelah proses mati). Mengurangi lonjakan ping & jitter — tidak mengubah rute ISP.
