@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.2.4] - 2026-12-01
+## [1.2.4] - 2026-12-02
 
 ### Added
 - **Network Stabilizer** (`NetworkStabilizer.kt`): Wi-Fi Low-Latency Lock (tanpa Shizuku), matikan scan Wi-Fi latar belakang, Background Data Guard (`netpolicy restrict-background` + whitelist UID game & FramePulse), Quick Private DNS (Default / Cloudflare / Google + pulihkan). Semua state asli disimpan di `Prefs` sebelum diubah dan dipulihkan otomatis (termasuk setelah proses mati). Mengurangi lonjakan ping & jitter — tidak mengubah rute ISP.
@@ -9,15 +9,9 @@
 - **HUD Posisi Bebas**: HUD bisa diletakkan di titik mana pun, posisi Portrait & Landscape disimpan terpisah sebagai fraksi layar, `scaledTouchSlop`, clamp aman + dukungan notch, snap-ke-tepi kini opsional (default OFF), tombol Reset Posisi HUD.
 
 ### Changed
-- Sisa kode paywall (`isPro`, `ProLicenseManager`, `ProTagPill`, kunci lisensi) dihapus; URL Tako dipusatkan di `SupportConfig.TAKO_SUPPORT_URL`.
-- Worker: endpoint `/api/check` dihapus; leaderboard diperketat (email wajib valid, batas payload & durasi, nickname tidak bisa dibajak walau skor lebih tinggi). Tes: `node backend/test_worker.mjs`.
-
-### Draft notes (100% Free)
-
-### 100% Free Edition & Simplified Backend
-- **100% Gratis Selamanya Tanpa Langganan:** Seluruh langganan berbayar, paket harga, kunci lisensi, dan pembayaran QRIS dihapus total — ke-7 tema warna aplikasi, ke-5 aksen neon HUD, sensor telemetri, dan Shizuku Tweaks kini **100% gratis** untuk semua pengguna.
-- **Dukungan Sukarela Tako ☕:** Menambahkan tombol ringan & sukarela *"Traktir Dev Buat Jajan (Tako) ☕"* di halaman utama, Setup, dan About tanpa memaksa login Google.
-- **Pure-Skill Leaderboard API:** Menyederhanakan Cloudflare Worker khusus *Verified Global Leaderboard* murni berbasis performa perangkat keras (`SHA-256` anti-cheat proof + proteksi *nickname* anti-griefing, tanpa bonus skor berbayar).
+- **Redesign UI/UX Modern**: sinkronisasi penuh token tema (`LocalAppTheme`) di semua kartu/chip/switch, animasi mikrointeraksi pegas (`tactileClickable`), transisi antar-tab halus (`AnimatedContent`), bar metrik meluncur halus (`SmoothMetricBar`), bahasa ikon bergaya Lucide, dan perapihan tab Setup & Games.
+- **100% Gratis Selamanya Tanpa Langganan**: seluruh kode paywall (`isPro`, `ProLicenseManager`, `ProTagPill`, kunci lisensi, QRIS) dihapus total; ke-7 tema warna, 5 aksen neon HUD, sensor telemetri, dan Shizuku Tweaks terbuka gratis. Dukungan sukarela dipusatkan di `SupportConfig.TAKO_SUPPORT_URL` ([Tako ☕](https://tako.id/Lazyperson)).
+- **Pure-Skill Leaderboard API (`backend/cloudflare_worker.js`)**: endpoint lisensi/pembayaran dihapus; leaderboard diperketat (email wajib valid, batas payload & durasi, bukti SHA-256 anti-cheat, proteksi nickname anti-griefing). Terverifikasi dengan `node backend/test_worker.mjs`.
 
 ## [1.2.3] - 2026-11-25
 
