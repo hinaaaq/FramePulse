@@ -1,10 +1,22 @@
 package com.shin.framepulse
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +36,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -143,18 +159,56 @@ fun FramePulseLogoMark(accent: Color, modifier: Modifier = Modifier.size(34.dp))
     }
 }
 
+/**
+ * Emil Kowalski-inspired tactile spring press feedback:
+ * subtle 0.97f compression on press with fast, critically-damped recovery.
+ */
+fun Modifier.tactileClickable(
+    enabled: Boolean = true,
+    pressedScale: Float = 0.97f,
+    onClick: () -> Unit
+): Modifier = composed {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.72f,
+            stiffness = 620f
+        ),
+        label = "tactile_scale"
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            enabled = enabled,
+            onClick = onClick
+        )
+}
+
 @Composable
 fun CyberCard(
     modifier: Modifier = Modifier,
-    borderColor: Color = CardBorder,
+    borderColor: Color = Color.Unspecified,
     accentGlow: Color? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val theme = LocalAppTheme.current
+    val resolvedBorder = if (borderColor == Color.Unspecified || borderColor == CardBorder) {
+        theme.borderSubtle
+    } else {
+        borderColor
+    }
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = CardSurface,
-        border = BorderStroke(1.dp, borderColor)
+        color = theme.cardBg,
+        border = BorderStroke(1.dp, resolvedBorder)
     ) {
         Box(
             modifier = Modifier
@@ -162,17 +216,24 @@ fun CyberCard(
                 .background(
                     if (accentGlow != null) {
                         Brush.verticalGradient(
-                            listOf(accentGlow.copy(alpha = 0.09f), Color.Transparent)
+                            listOf(
+                                accentGlow.copy(alpha = 0.11f),
+                                accentGlow.copy(alpha = 0.02f),
+                                Color.Transparent
+                            )
                         )
                     } else {
                         Brush.verticalGradient(
-                            listOf(Color(0xFF121D33).copy(alpha = 0.45f), Color.Transparent)
+                            listOf(
+                                Color.White.copy(alpha = 0.035f),
+                                Color.Transparent
+                            )
                         )
                     }
                 )
         ) {
             Column(
-                modifier = Modifier.padding(15.dp),
+                modifier = Modifier.padding(16.dp),
                 content = content
             )
         }
@@ -189,30 +250,44 @@ fun SectionTitle(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 11.dp),
+            .padding(bottom = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.weight(1f, fill = false),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             if (iconType != null) {
-                MiniVectorIcon(type = iconType, tint = accent, modifier = Modifier.size(15.dp))
-                Spacer(Modifier.width(7.dp))
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(accent.copy(alpha = 0.12f))
+                        .border(0.8.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(7.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    MiniVectorIcon(type = iconType, tint = accent, modifier = Modifier.size(13.5.dp))
+                }
+                Spacer(Modifier.width(8.dp))
             }
             Text(
                 text = title,
                 color = TextPrimary,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.6.sp
+                letterSpacing = 0.65.sp,
+                maxLines = 1
             )
         }
         if (badge != null) {
+            Spacer(Modifier.width(8.dp))
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(7.dp))
-                    .background(accent.copy(alpha = 0.14f))
-                    .border(1.dp, accent.copy(alpha = 0.42f), RoundedCornerShape(7.dp))
-                    .padding(horizontal = 8.dp, vertical = 2.5.dp)
+                    .background(accent.copy(alpha = 0.13f))
+                    .border(1.dp, accent.copy(alpha = 0.38f), RoundedCornerShape(7.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = badge,
@@ -220,7 +295,8 @@ fun SectionTitle(
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
-                    style = TextStyle(fontFeatureSettings = "tnum")
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    maxLines = 1
                 )
             }
         }
@@ -228,12 +304,28 @@ fun SectionTitle(
 }
 
 @Composable
-fun StatusDotPill(label: String, color: Color) {
+fun StatusDotPill(label: String, color: Color, pulsing: Boolean = false) {
+    val dotAlpha = if (pulsing) {
+        val infinite = rememberInfiniteTransition(label = "dot_pulse")
+        val a by infinite.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(950, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "dot_alpha"
+        )
+        a
+    } else {
+        1f
+    }
+
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(99.dp))
-            .background(color.copy(alpha = 0.13f))
-            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(99.dp))
+            .background(color.copy(alpha = 0.12f))
+            .border(1.dp, color.copy(alpha = 0.32f), RoundedCornerShape(99.dp))
             .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -241,7 +333,7 @@ fun StatusDotPill(label: String, color: Color) {
             modifier = Modifier
                 .size(6.dp)
                 .clip(CircleShape)
-                .background(color)
+                .background(color.copy(alpha = dotAlpha))
         )
         Spacer(Modifier.width(5.dp))
         Text(
@@ -264,17 +356,30 @@ fun PillChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val bg = if (selected) accent.copy(alpha = 0.18f) else Color(0xFF080E1B)
-    val border = if (selected) accent else CardBorder
-    val txtColor = if (selected) accent else TextSecondary
+    val theme = LocalAppTheme.current
+    val bg by animateColorAsState(
+        targetValue = if (selected) accent.copy(alpha = 0.18f) else theme.bgDark.copy(alpha = 0.72f),
+        animationSpec = tween(160, easing = FastOutSlowInEasing),
+        label = "chip_bg"
+    )
+    val border by animateColorAsState(
+        targetValue = if (selected) accent.copy(alpha = 0.85f) else theme.borderSubtle,
+        animationSpec = tween(160, easing = FastOutSlowInEasing),
+        label = "chip_border"
+    )
+    val txtColor by animateColorAsState(
+        targetValue = if (selected) accent else TextSecondary,
+        animationSpec = tween(160, easing = FastOutSlowInEasing),
+        label = "chip_txt"
+    )
 
     Row(
         modifier = modifier
+            .tactileClickable(pressedScale = 0.96f, onClick = onClick)
             .clip(RoundedCornerShape(11.dp))
             .background(bg)
             .border(1.dp, border, RoundedCornerShape(11.dp))
-            .clickable { onClick() }
-            .padding(vertical = 9.dp, horizontal = 6.dp),
+            .padding(vertical = 9.5.dp, horizontal = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -285,7 +390,7 @@ fun PillChip(
                     .clip(CircleShape)
                     .background(swatchColor)
             )
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(5.dp))
         }
         Text(
             text = label,
@@ -293,6 +398,43 @@ fun PillChip(
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1
+        )
+    }
+}
+
+@Composable
+fun SmoothMetricBar(
+    progress: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+    height: Dp = 5.dp
+) {
+    val theme = LocalAppTheme.current
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = 220f
+        ),
+        label = "metric_bar"
+    )
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(CircleShape)
+            .background(theme.surfaceElevated)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(animatedProgress)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(color.copy(alpha = 0.78f), color)
+                    )
+                )
         )
     }
 }
@@ -712,6 +854,99 @@ fun MiniVectorIcon(type: String, tint: Color, modifier: Modifier = Modifier.size
                 drawPath(up, color = tint.copy(alpha = 0.65f), style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 drawPath(dn, color = tint, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
+            "wifi" -> {
+                // Lucide-style Wi-Fi arcs
+                drawArc(
+                    color = tint.copy(alpha = 0.45f),
+                    startAngle = 225f,
+                    sweepAngle = 90f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.06f, h * 0.16f),
+                    size = Size(w * 0.88f, h * 0.88f),
+                    style = Stroke(sw, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = tint.copy(alpha = 0.78f),
+                    startAngle = 225f,
+                    sweepAngle = 90f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.24f, h * 0.36f),
+                    size = Size(w * 0.52f, h * 0.52f),
+                    style = Stroke(sw, cap = StrokeCap.Round)
+                )
+                drawCircle(tint, radius = w * 0.09f, center = Offset(w * 0.5f, h * 0.78f))
+            }
+            "gamepad" -> {
+                val body = Path().apply {
+                    moveTo(w * 0.22f, h * 0.30f)
+                    lineTo(w * 0.78f, h * 0.30f)
+                    cubicTo(w * 0.96f, h * 0.30f, w * 0.98f, h * 0.80f, w * 0.84f, h * 0.80f)
+                    cubicTo(w * 0.74f, h * 0.80f, w * 0.70f, h * 0.65f, w * 0.62f, h * 0.65f)
+                    lineTo(w * 0.38f, h * 0.65f)
+                    cubicTo(w * 0.30f, h * 0.65f, w * 0.26f, h * 0.80f, w * 0.16f, h * 0.80f)
+                    cubicTo(w * 0.02f, h * 0.80f, w * 0.04f, h * 0.30f, w * 0.22f, h * 0.30f)
+                    close()
+                }
+                drawPath(body, color = tint, style = Stroke(sw, join = StrokeJoin.Round))
+                drawLine(tint, Offset(w * 0.27f, h * 0.48f), Offset(w * 0.43f, h * 0.48f), strokeWidth = sw * 0.9f, cap = StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.35f, h * 0.40f), Offset(w * 0.35f, h * 0.56f), strokeWidth = sw * 0.9f, cap = StrokeCap.Round)
+                drawCircle(tint, radius = w * 0.05f, center = Offset(w * 0.65f, h * 0.45f))
+                drawCircle(tint, radius = w * 0.05f, center = Offset(w * 0.74f, h * 0.54f))
+            }
+            "play" -> {
+                val p = Path().apply {
+                    moveTo(w * 0.26f, h * 0.16f)
+                    lineTo(w * 0.84f, h * 0.50f)
+                    lineTo(w * 0.26f, h * 0.84f)
+                    close()
+                }
+                drawPath(p, color = tint)
+            }
+            "trophy" -> {
+                val cup = Path().apply {
+                    moveTo(w * 0.26f, h * 0.16f)
+                    lineTo(w * 0.74f, h * 0.16f)
+                    lineTo(w * 0.70f, h * 0.48f)
+                    cubicTo(w * 0.68f, h * 0.62f, w * 0.58f, h * 0.68f, w * 0.50f, h * 0.68f)
+                    cubicTo(w * 0.42f, h * 0.68f, w * 0.32f, h * 0.62f, w * 0.30f, h * 0.48f)
+                    close()
+                }
+                drawPath(cup, color = tint, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawLine(tint, Offset(w * 0.50f, h * 0.68f), Offset(w * 0.50f, h * 0.84f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.32f, h * 0.84f), Offset(w * 0.68f, h * 0.84f), strokeWidth = sw, cap = StrokeCap.Round)
+            }
+            "palette" -> {
+                drawCircle(tint, radius = w * 0.38f, style = Stroke(sw))
+                drawCircle(tint, radius = w * 0.075f, center = Offset(w * 0.36f, h * 0.40f))
+                drawCircle(tint, radius = w * 0.075f, center = Offset(w * 0.60f, h * 0.36f))
+                drawCircle(tint, radius = w * 0.075f, center = Offset(w * 0.64f, h * 0.58f))
+            }
+            "sliders" -> {
+                val ys = listOf(0.28f, 0.52f, 0.76f)
+                val xs = listOf(0.35f, 0.68f, 0.44f)
+                ys.forEachIndexed { idx, yf ->
+                    val y = h * yf
+                    drawLine(tint.copy(alpha = 0.6f), Offset(w * 0.12f, y), Offset(w * 0.88f, y), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
+                    drawCircle(tint, radius = w * 0.11f, center = Offset(w * xs[idx], y))
+                }
+            }
+            "info" -> {
+                drawCircle(tint, radius = w * 0.38f, style = Stroke(sw))
+                drawCircle(tint, radius = w * 0.055f, center = Offset(w * 0.50f, h * 0.34f))
+                drawLine(tint, Offset(w * 0.50f, h * 0.48f), Offset(w * 0.50f, h * 0.68f), strokeWidth = sw, cap = StrokeCap.Round)
+            }
+            "shield" -> {
+                val shield = Path().apply {
+                    moveTo(w * 0.50f, h * 0.12f)
+                    lineTo(w * 0.84f, h * 0.25f)
+                    lineTo(w * 0.84f, h * 0.52f)
+                    cubicTo(w * 0.84f, h * 0.74f, w * 0.66f, h * 0.85f, w * 0.50f, h * 0.90f)
+                    cubicTo(w * 0.34f, h * 0.85f, w * 0.16f, h * 0.74f, w * 0.16f, h * 0.52f)
+                    lineTo(w * 0.16f, h * 0.25f)
+                    close()
+                }
+                drawPath(shield, color = tint, style = Stroke(sw, join = StrokeJoin.Round))
+            }
             else -> {
                 // shield / studio default
                 drawCircle(tint, radius = w * 0.34f, style = Stroke(sw))
@@ -723,7 +958,17 @@ fun MiniVectorIcon(type: String, tint: Color, modifier: Modifier = Modifier.size
 
 @Composable
 fun NavVectorIcon(index: Int, tint: Color, selected: Boolean = false, modifier: Modifier = Modifier.size(21.dp)) {
-    Canvas(modifier = modifier) {
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.09f else 1f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 520f),
+        label = "nav_icon_scale"
+    )
+    Canvas(
+        modifier = modifier.graphicsLayer {
+            scaleX = iconScale
+            scaleY = iconScale
+        }
+    ) {
         val w = size.width
         val h = size.height
         val sw = (if (selected) 2.2f else 1.8f).dp.toPx()

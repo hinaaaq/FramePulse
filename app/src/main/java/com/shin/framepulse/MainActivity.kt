@@ -22,6 +22,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,6 +69,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -176,11 +185,15 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
     var activeAppFont by remember { mutableStateOf(AppThemeManager.loadFont(context)) }
     val appTypography = remember(activeAppFont) { buildFramePulseTypography(activeAppFont.fontFamily) }
 
+    CompositionLocalProvider(LocalAppTheme provides activeAppTheme) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = activeAppTheme.accent,
+            secondary = activeAppTheme.accentSecondary,
             background = activeAppTheme.bgDark,
-            surface = activeAppTheme.cardBg
+            surface = activeAppTheme.cardBg,
+            surfaceVariant = activeAppTheme.surfaceElevated,
+            outline = activeAppTheme.borderSubtle
         ),
         typography = appTypography
     ) {
@@ -485,10 +498,10 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     }
                                     Box(
                                         modifier = Modifier
+                                            .tactileClickable { showProDialog = true }
                                             .clip(RoundedCornerShape(6.dp))
-                                            .background(badgeCol.copy(alpha = 0.18f))
-                                            .border(1.dp, badgeCol.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
-                                            .clickable { showProDialog = true }
+                                            .background(badgeCol.copy(alpha = 0.16f))
+                                            .border(1.dp, badgeCol.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
                                             .padding(horizontal = 6.dp, vertical = 1.5.dp)
                                     ) {
                                         Text(badgeTxt, color = badgeCol, fontSize = 8.8.sp, fontWeight = FontWeight.ExtraBold)
@@ -502,13 +515,20 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 }
                                 StatusDotPill(
                                     label = engineText,
-                                    color = if (shizukuConnected) EmeraldNeon else TextSecondary
+                                    color = if (shizukuConnected) EmeraldNeon else TextSecondary,
+                                    pulsing = serviceRunning || shizukuConnected
                                 )
                             }
                         }
 
+                        val hudBtnBg by animateColorAsState(
+                            targetValue = if (serviceRunning) CrimsonAccent else activeAppTheme.accent,
+                            animationSpec = tween(180, easing = FastOutSlowInEasing),
+                            label = "hud_btn_bg"
+                        )
                         Button(
                             onClick = {
+                                hapticView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                                 if (!Settings.canDrawOverlays(context)) {
                                     Toast.makeText(context, str.needOverlayPerm, Toast.LENGTH_SHORT).show()
                                     selectedTab = 3
@@ -534,7 +554,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                             },
                             shape = RoundedCornerShape(13.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (serviceRunning) CrimsonAccent else activeAppTheme.accent
+                                containerColor = hudBtnBg
                             ),
                             contentPadding = PaddingValues(horizontal = 15.dp, vertical = 9.dp)
                         ) {
@@ -547,12 +567,12 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                             )
                         }
                     }
-                    HorizontalDivider(color = CardBorder.copy(alpha = 0.65f))
+                    HorizontalDivider(color = activeAppTheme.borderSubtle.copy(alpha = 0.7f))
                 }
             },
             bottomBar = {
                 Column(modifier = Modifier.fillMaxWidth().background(activeAppTheme.cardBg)) {
-                    HorizontalDivider(color = CardBorder.copy(alpha = 0.65f))
+                    HorizontalDivider(color = activeAppTheme.borderSubtle.copy(alpha = 0.7f))
                     NavigationBar(
                         containerColor = activeAppTheme.cardBg,
                         tonalElevation = 0.dp
@@ -569,7 +589,12 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                             val selected = selectedTab == idx
                             NavigationBarItem(
                                 selected = selected,
-                                onClick = { selectedTab = idx },
+                                onClick = {
+                                    if (selectedTab != idx) {
+                                        hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                        selectedTab = idx
+                                    }
+                                },
                                 icon = {
                                     NavVectorIcon(
                                         index = idx,
@@ -581,7 +606,8 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     Text(
                                         text = label,
                                         fontSize = 10.5.sp,
-                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium
+                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                        maxLines = 1
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
@@ -597,6 +623,15 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                 }
             }
         ) { innerPadding ->
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    (fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                        slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 28 }) togetherWith
+                        fadeOut(tween(110, easing = FastOutSlowInEasing))
+                },
+                label = "tab_transition"
+            ) { activeTab ->
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -605,7 +640,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)
             ) {
-                when (selectedTab) {
+                when (activeTab) {
                     0 -> {
                         item {
                             availableUpdate?.let { upd ->
@@ -666,13 +701,18 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     verticalAlignment = Alignment.Bottom
                                 ) {
                                     Row(verticalAlignment = Alignment.Bottom) {
-                                        Text(
-                                            text = "${telemetry.fps}",
-                                            color = when {
+                                        val heroFpsColor by animateColorAsState(
+                                            targetValue = when {
                                                 telemetry.fps >= 50 -> EmeraldNeon
                                                 telemetry.fps >= 30 -> AmberVolt
                                                 else -> CrimsonAccent
                                             },
+                                            animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                            label = "hero_fps_col"
+                                        )
+                                        Text(
+                                            text = "${telemetry.fps}",
+                                            color = heroFpsColor,
                                             fontSize = 52.sp,
                                             fontWeight = FontWeight.Black,
                                             fontFamily = FontFamily.Monospace,
@@ -1186,12 +1226,11 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace
                                     )
-                                    Spacer(Modifier.height(6.dp))
-                                    LinearProgressIndicator(
-                                        progress = { (telemetry.cpuLoadPercent / 100f).coerceIn(0f, 1f) },
-                                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)),
+                                    Spacer(Modifier.height(7.dp))
+                                    SmoothMetricBar(
+                                        progress = (telemetry.cpuLoadPercent / 100f).coerceIn(0f, 1f),
                                         color = activeAccent,
-                                        trackColor = Color(0xFF1E293B)
+                                        height = 5.dp
                                     )
                                 }
                                 CyberCard(modifier = Modifier.weight(1f)) {
@@ -1238,12 +1277,11 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace
                                     )
-                                    Spacer(Modifier.height(6.dp))
-                                    LinearProgressIndicator(
-                                        progress = { ((telemetry.batteryTempC - 25f) / 25f).coerceIn(0f, 1f) },
-                                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)),
+                                    Spacer(Modifier.height(7.dp))
+                                    SmoothMetricBar(
+                                        progress = ((telemetry.batteryTempC - 25f) / 25f).coerceIn(0f, 1f),
                                         color = tempCol,
-                                        trackColor = Color(0xFF1E293B)
+                                        height = 5.dp
                                     )
                                 }
                             }
@@ -1270,12 +1308,11 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         style = TextStyle(fontFeatureSettings = "tnum")
                                     )
                                     val ramRatio = if (telemetry.ramTotalGb > 0f) (telemetry.ramUsedGb / telemetry.ramTotalGb).coerceIn(0f, 1f) else 0f
-                                    Spacer(Modifier.height(6.dp))
-                                    LinearProgressIndicator(
-                                        progress = { ramRatio },
-                                        modifier = Modifier.fillMaxWidth().height(4.5.dp).clip(RoundedCornerShape(4.dp)),
+                                    Spacer(Modifier.height(7.dp))
+                                    SmoothMetricBar(
+                                        progress = ramRatio,
                                         color = PinkRam,
-                                        trackColor = Color(0xFF1E293B)
+                                        height = 5.dp
                                     )
                                 }
                                 CyberCard(modifier = Modifier.weight(1f)) {
@@ -1353,12 +1390,11 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                                             style = TextStyle(fontFeatureSettings = "tnum")
                                                         )
                                                     }
-                                                    Spacer(Modifier.height(3.dp))
-                                                    LinearProgressIndicator(
-                                                        progress = { (core.loadPercent / 100f).coerceIn(0f, 1f) },
-                                                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(3.dp)),
+                                                    Spacer(Modifier.height(4.dp))
+                                                    SmoothMetricBar(
+                                                        progress = (core.loadPercent / 100f).coerceIn(0f, 1f),
                                                         color = if (core.isBigCore) AmberVolt else activeAccent,
-                                                        trackColor = Color(0xFF1E293B)
+                                                        height = 4.5.dp
                                                     )
                                                 }
                                             }
@@ -2031,7 +2067,8 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
 
                         item {
                             CyberCard(
-                                borderColor = if (shizukuConnected) CyberCyan.copy(alpha = 0.45f) else CardBorder
+                                borderColor = if (shizukuConnected) CyberCyan.copy(alpha = 0.45f) else Color.Unspecified,
+                                accentGlow = if (shizukuConnected) CyberCyan else null
                             ) {
                                 SectionTitle(
                                     title = "5. SHIZUKU PRO TWEAKS (NON-ROOT)",
@@ -2040,101 +2077,78 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     iconType = "bolt"
                                 )
 
-                                OutlinedButton(
-                                    onClick = {
-                                        thermalWarn = !thermalWarn
-                                        Prefs.thermalWarningEnabled = thermalWarn
-                                        Toast.makeText(
-                                            context,
-                                            if (thermalWarn) {
-                                                if (isId) "Thermal Warning (>=42°C) AKTIF" else "Thermal Warning (>=42°C) ON"
-                                            } else {
-                                                if (isId) "Thermal Warning NONAKTIF" else "Thermal Warning OFF"
-                                            },
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text(
-                                        if (thermalWarn) {
-                                            if (isId) "Thermal Warning HUD (>=42°C): AKTIF" else "HUD Thermal Warning (>=42°C): ON"
+                                ToggleRow(
+                                    label = if (isId) "Thermal Warning HUD (>=42°C)" else "HUD Thermal Warning (>=42°C)",
+                                    checked = thermalWarn,
+                                    accent = EmeraldNeon
+                                ) { enabled ->
+                                    thermalWarn = enabled
+                                    Prefs.thermalWarningEnabled = enabled
+                                    Toast.makeText(
+                                        context,
+                                        if (enabled) {
+                                            if (isId) "Thermal Warning (>=42°C) AKTIF" else "Thermal Warning (>=42°C) ON"
                                         } else {
-                                            if (isId) "Thermal Warning HUD: NONAKTIF" else "HUD Thermal Warning: OFF"
+                                            if (isId) "Thermal Warning NONAKTIF" else "Thermal Warning OFF"
                                         },
-                                        color = if (thermalWarn) EmeraldNeon else TextSecondary,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
 
-                                Spacer(Modifier.height(6.dp))
-                                OutlinedButton(
-                                    onClick = {
-                                        val prompt = ShizukuShell.ensureReadyOrPrompt(context)
-                                        if (prompt != null) {
-                                            Toast.makeText(context, prompt, Toast.LENGTH_SHORT).show()
-                                            return@OutlinedButton
-                                        }
-                                        val next = !visualMode
-                                        uiScope.launch {
-                                            val msg = withContext(Dispatchers.IO) { ShizukuPerformanceTweaks.setGamingVisualMode(next) }
-                                            visualMode = Prefs.gamingVisualMode
-                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text(
-                                        if (visualMode) {
-                                            if (isId) "Gaming Visual (Blur OFF / 0.5x): AKTIF" else "Gaming Visual (Blur OFF / 0.5x): ON"
-                                        } else {
-                                            if (isId) "Gaming Visual (Blur OFF / 0.5x): NONAKTIF" else "Gaming Visual (Blur OFF / 0.5x): OFF"
-                                        },
-                                        color = if (visualMode) EmeraldNeon else TextSecondary,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                ToggleRow(
+                                    label = if (isId) "Gaming Visual (Blur OFF / 0.5x)" else "Gaming Visual (Blur OFF / 0.5x)",
+                                    checked = visualMode,
+                                    accent = activeAccent
+                                ) { next ->
+                                    val prompt = ShizukuShell.ensureReadyOrPrompt(context)
+                                    if (prompt != null) {
+                                        Toast.makeText(context, prompt, Toast.LENGTH_SHORT).show()
+                                        return@ToggleRow
+                                    }
+                                    uiScope.launch {
+                                        val msg = withContext(Dispatchers.IO) { ShizukuPerformanceTweaks.setGamingVisualMode(next) }
+                                        visualMode = Prefs.gamingVisualMode
+                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                    }
                                 }
 
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    if (isId) "Kunci Refresh Rate (via Shizuku)" else "Refresh Rate Lock (via Shizuku)",
+                                    color = TextSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                                 Spacer(Modifier.height(6.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    listOf(0 to "Hz: Auto", 60 to "60Hz", 90 to "90Hz").forEach { (hz, lbl) ->
-                                        OutlinedButton(
-                                            onClick = {
-                                                val prompt = ShizukuShell.ensureReadyOrPrompt(context)
-                                                if (prompt != null) {
-                                                    Toast.makeText(context, prompt, Toast.LENGTH_SHORT).show()
-                                                    return@OutlinedButton
-                                                }
-                                                uiScope.launch {
-                                                    val msg = withContext(Dispatchers.IO) { ShizukuPerformanceTweaks.applyRefreshRateLock(hz) }
-                                                    lockedHz = Prefs.lockedRefreshRateHz
-                                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                                }
-                                            },
-                                            modifier = Modifier.weight(1f),
-                                            shape = RoundedCornerShape(10.dp)
+                                    listOf(0 to "Auto", 60 to "60Hz", 90 to "90Hz").forEach { (hz, lbl) ->
+                                        PillChip(
+                                            label = lbl,
+                                            selected = lockedHz == hz,
+                                            accent = CyberCyan,
+                                            modifier = Modifier.weight(1f)
                                         ) {
-                                            Text(
-                                                lbl,
-                                                color = if (lockedHz == hz) CyberCyan else TextSecondary,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
+                                            val prompt = ShizukuShell.ensureReadyOrPrompt(context)
+                                            if (prompt != null) {
+                                                Toast.makeText(context, prompt, Toast.LENGTH_SHORT).show()
+                                                return@PillChip
+                                            }
+                                            uiScope.launch {
+                                                val msg = withContext(Dispatchers.IO) { ShizukuPerformanceTweaks.applyRefreshRateLock(hz) }
+                                                lockedHz = Prefs.lockedRefreshRateHz
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
                                         }
                                     }
                                 }
 
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(10.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
                                     OutlinedButton(
                                         onClick = {
@@ -2150,8 +2164,9 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                             }
                                         },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(10.dp)
+                                        modifier = Modifier.weight(1f).height(40.dp),
+                                        shape = RoundedCornerShape(11.dp),
+                                        border = BorderStroke(1.dp, EmeraldNeon.copy(alpha = 0.42f))
                                     ) {
                                         Text("Smart Standby", color = EmeraldNeon, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
@@ -2187,8 +2202,9 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                             }
                                         },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(10.dp)
+                                        modifier = Modifier.weight(1f).height(40.dp),
+                                        shape = RoundedCornerShape(11.dp),
+                                        border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.42f))
                                     ) {
                                         Text(
                                             if (isCompilingArt) "Compiling..." else "Deep ART Game",
@@ -2199,10 +2215,10 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     }
                                 }
 
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(7.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
                                     OutlinedButton(
                                         onClick = {
@@ -2219,12 +2235,13 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                                 }
                                             }
                                         },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(10.dp)
+                                        modifier = Modifier.weight(1f).height(40.dp),
+                                        shape = RoundedCornerShape(11.dp),
+                                        border = BorderStroke(1.dp, AmberVolt.copy(alpha = 0.42f))
                                     ) {
                                         Text(
                                             if (isId) "Pulihkan Tweak" else "Reset Tweaks",
-                                            color = Color(0xFFF59E0B),
+                                            color = AmberVolt,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -2234,8 +2251,9 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                             hapticView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                                             Toast.makeText(context, ShizukuPerformanceTweaks.openShizuku(context), Toast.LENGTH_SHORT).show()
                                         },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(10.dp)
+                                        modifier = Modifier.weight(1f).height(40.dp),
+                                        shape = RoundedCornerShape(11.dp),
+                                        border = BorderStroke(1.dp, activeAppTheme.borderSubtle)
                                     ) {
                                         Text(
                                             if (isId) "Buka Shizuku" else "Open Shizuku",
@@ -2343,7 +2361,9 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                     }
                 }
             }
+            }
         }
+    }
     }
 }
 
@@ -2616,12 +2636,13 @@ fun ProSupporterDialog(
 
 @Composable
 fun MetricStatBox(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    val theme = LocalAppTheme.current
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF080E1B))
-            .border(1.dp, color.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
-            .padding(vertical = 8.dp, horizontal = 4.dp),
+            .clip(RoundedCornerShape(11.dp))
+            .background(theme.bgDark.copy(alpha = 0.78f))
+            .border(1.dp, color.copy(alpha = 0.28f), RoundedCornerShape(11.dp))
+            .padding(vertical = 9.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -2644,6 +2665,7 @@ fun ToggleRow(
     accent: Color,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val theme = LocalAppTheme.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -2662,7 +2684,13 @@ fun ToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = accent)
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.Black,
+                checkedTrackColor = accent,
+                uncheckedThumbColor = TextSecondary,
+                uncheckedTrackColor = theme.surfaceElevated,
+                uncheckedBorderColor = theme.borderSubtle
+            )
         )
     }
 }
@@ -2676,6 +2704,7 @@ fun SensorToggleRow(
     accent: Color,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val theme = LocalAppTheme.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -2708,7 +2737,13 @@ fun SensorToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = accent)
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.Black,
+                checkedTrackColor = accent,
+                uncheckedThumbColor = TextSecondary,
+                uncheckedTrackColor = theme.surfaceElevated,
+                uncheckedBorderColor = theme.borderSubtle
+            )
         )
     }
 }

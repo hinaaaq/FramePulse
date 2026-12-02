@@ -1,8 +1,13 @@
 package com.shin.framepulse
 
 import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +30,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -109,6 +115,7 @@ private fun GamesTabContent(
     fun toast(id: String, en: String) =
         Toast.makeText(context, if (isId) id else en, Toast.LENGTH_LONG).show()
 
+    val theme = LocalAppTheme.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 
         // ---------------------------------------------------------------- Active session banner
@@ -117,16 +124,17 @@ private fun GamesTabContent(
                 SectionTitle(
                     if (isId) "SESI GAME AKTIF" else "GAME SESSION ACTIVE",
                     sessionPkg.substringAfterLast('.').uppercase(),
-                    EmeraldNeon
+                    EmeraldNeon,
+                    iconType = "bolt"
                 )
                 Text(
                     if (isId) "Tweak sementara dipulihkan otomatis saat kamu keluar dari game. Bisa juga dipulihkan manual sekarang."
                     else "Temporary tweaks are restored automatically when you leave the game. You can also restore them now.",
                     color = TextSecondary,
                     fontSize = 11.5.sp,
-                    lineHeight = 15.sp
+                    lineHeight = 16.sp
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = {
                         scope.launch {
@@ -137,8 +145,9 @@ private fun GamesTabContent(
                             else toast("Sebagian belum pulih — aktifkan Shizuku lalu coba lagi", "Some tweaks pending — enable Shizuku and retry")
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    border = BorderStroke(1.dp, EmeraldNeon.copy(alpha = 0.55f))
                 ) {
                     Text(
                         if (isId) "Akhiri Sesi & Pulihkan" else "End Session & Restore",
@@ -151,11 +160,21 @@ private fun GamesTabContent(
         }
 
         // ---------------------------------------------------------------- Network Stabilizer
-        CyberCard(borderColor = CyberCyan.copy(alpha = 0.4f), accentGlow = CyberCyan) {
+        val netActive = stabilizerOn || sessionActive
+        val netBtnBg by animateColorAsState(
+            targetValue = if (stabilizerOn) theme.surfaceElevated else CyberCyan,
+            animationSpec = tween(180, easing = FastOutSlowInEasing),
+            label = "net_btn_bg"
+        )
+        CyberCard(
+            borderColor = if (netActive) EmeraldNeon.copy(alpha = 0.45f) else CyberCyan.copy(alpha = 0.35f),
+            accentGlow = if (netActive) EmeraldNeon else CyberCyan
+        ) {
             SectionTitle(
                 "NETWORK STABILIZER",
-                if (stabilizerOn || sessionActive) (if (isId) "AKTIF" else "ACTIVE") else (if (isId) "SIAGA" else "IDLE"),
-                if (stabilizerOn || sessionActive) EmeraldNeon else CyberCyan
+                if (netActive) (if (isId) "AKTIF" else "ACTIVE") else (if (isId) "SIAGA" else "IDLE"),
+                if (netActive) EmeraldNeon else CyberCyan,
+                iconType = "wifi"
             )
             Text(
                 if (isId) {
@@ -167,16 +186,16 @@ private fun GamesTabContent(
                 },
                 color = TextSecondary,
                 fontSize = 11.5.sp,
-                lineHeight = 15.5.sp
+                lineHeight = 16.sp
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                StatusDotPill("Wi-Fi Lock", if (wifiLockHeld) EmeraldNeon else TextSecondary)
-                StatusDotPill("BG Guard", if (Prefs.netGuardActive) EmeraldNeon else TextSecondary)
+                StatusDotPill("Wi-Fi Lock", if (wifiLockHeld) EmeraldNeon else TextSecondary, pulsing = wifiLockHeld)
+                StatusDotPill("BG Guard", if (Prefs.netGuardActive) EmeraldNeon else TextSecondary, pulsing = Prefs.netGuardActive)
                 StatusDotPill("Scan OFF", if (Prefs.wifiScanModified) EmeraldNeon else TextSecondary)
             }
             if (!shizukuReady) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(7.dp))
                 Text(
                     if (isId) "Shizuku belum aktif: hanya Wi-Fi Low-Latency Lock yang bisa dipakai."
                     else "Shizuku is off: only the Wi-Fi Low-Latency Lock is available.",
@@ -205,16 +224,16 @@ private fun GamesTabContent(
                         busyNet = false
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(11.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = if (stabilizerOn) CardSurfaceHigh else CyberCyan)
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = netBtnBg)
             ) {
                 Text(
                     if (stabilizerOn) (if (isId) "Matikan & Pulihkan" else "Turn Off & Restore")
                     else (if (isId) "Aktifkan Sekarang" else "Activate Now"),
                     color = if (stabilizerOn) TextPrimary else Color.Black,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 12.sp
+                    fontSize = 12.5.sp
                 )
             }
             Spacer(Modifier.height(4.dp))
@@ -256,10 +275,10 @@ private fun GamesTabContent(
                 }
             }
             dnsInfo?.let {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(5.dp))
                 Text("DNS: $it", color = EmeraldNeon, fontSize = 10.5.sp)
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = {
                     scope.launch {
@@ -273,8 +292,9 @@ private fun GamesTabContent(
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp)
+                modifier = Modifier.fillMaxWidth().height(40.dp),
+                shape = RoundedCornerShape(11.dp),
+                border = BorderStroke(1.dp, AmberVolt.copy(alpha = 0.42f))
             ) {
                 Text(
                     if (isId) "Pulihkan DNS ke Otomatis" else "Restore DNS to Automatic",
@@ -290,14 +310,15 @@ private fun GamesTabContent(
             SectionTitle(
                 if (isId) "GAME LAUNCHER" else "GAME LAUNCHER",
                 if (loading) "..." else "${games.size}",
-                accent
+                accent,
+                iconType = "gamepad"
             )
             Text(
                 if (isId) "1-tap Mainkan: terapkan setting terbaik → Network Stabilizer → HUD → buka game. Setelah keluar game, semua tweak dipulihkan otomatis."
                 else "1-tap Launch: apply best settings → Network Stabilizer → HUD → open the game. When you leave the game, every tweak is restored automatically.",
                 color = TextSecondary,
                 fontSize = 11.5.sp,
-                lineHeight = 15.5.sp
+                lineHeight = 16.sp
             )
             if (!shizukuReady) {
                 Spacer(Modifier.height(6.dp))
@@ -326,6 +347,7 @@ private fun GamesTabContent(
                 game = game,
                 isId = isId,
                 accent = accent,
+                isActiveSession = sessionActive && sessionPkg == game.packageName,
                 launching = launchingPkg == game.packageName,
                 enabled = launchingPkg == null,
                 onOpenPresets = { showPresets = true },
@@ -373,8 +395,9 @@ private fun GamesTabContent(
 
         OutlinedButton(
             onClick = { showAdd = true },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
+            modifier = Modifier.fillMaxWidth().height(44.dp),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
         ) {
             Text(
                 if (isId) "+ Tambah Game Manual" else "+ Add Game Manually",
@@ -402,41 +425,52 @@ private fun GameCard(
     game: InstalledGame,
     isId: Boolean,
     accent: Color,
+    isActiveSession: Boolean,
     launching: Boolean,
     enabled: Boolean,
     onOpenPresets: () -> Unit,
     onRemove: () -> Unit,
     onLaunch: (GameLaunchMode) -> Unit
 ) {
+    val theme = LocalAppTheme.current
     var mode by remember(game.packageName) {
         mutableStateOf(
             GameLaunchMode.entries.firstOrNull { it.name == Prefs.getGameLaunchMode(game.packageName) }
                 ?: GameLaunchMode.AUTO_BEST
         )
     }
-    CyberCard {
+    CyberCard(
+        borderColor = if (isActiveSession) EmeraldNeon.copy(alpha = 0.55f) else Color.Unspecified,
+        accentGlow = if (isActiveSession) EmeraldNeon else null
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val icon = game.icon
-            if (icon != null) {
-                Image(
-                    bitmap = icon,
-                    contentDescription = game.label,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(46.dp).clip(RoundedCornerShape(11.dp))
-                )
-            } else {
-                Box(
-                    modifier = Modifier.size(46.dp).clip(RoundedCornerShape(11.dp)).background(CardSurfaceHigh),
-                    contentAlignment = Alignment.Center
-                ) { Text(game.label.take(1).uppercase(), color = TextPrimary, fontWeight = FontWeight.Bold) }
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(theme.surfaceElevated)
+                    .border(1.dp, if (isActiveSession) EmeraldNeon.copy(alpha = 0.5f) else theme.borderSubtle, RoundedCornerShape(13.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (icon != null) {
+                    Image(
+                        bitmap = icon,
+                        contentDescription = game.label,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(13.dp))
+                    )
+                } else {
+                    Text(game.label.take(1).uppercase(), color = TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                }
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     game.label,
                     color = TextPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 14.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -448,20 +482,22 @@ private fun GameCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 game.presetName?.let {
-                    Spacer(Modifier.height(3.dp))
-                    StatusDotPill("Preset: $it", EmeraldNeon)
+                    Spacer(Modifier.height(4.dp))
+                    StatusDotPill("Preset: $it", EmeraldNeon, pulsing = isActiveSession)
                 }
             }
             if (game.isManual) {
                 Text(
                     "✕",
                     color = CrimsonAccent,
-                    fontSize = 16.sp,
-                    modifier = Modifier.clickable { onRemove() }.padding(8.dp)
+                    fontSize = 15.sp,
+                    modifier = Modifier
+                        .tactileClickable(onClick = onRemove)
+                        .padding(8.dp)
                 )
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(11.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(
                 GameLaunchMode.AUTO_BEST to "Auto Best",
@@ -478,17 +514,25 @@ private fun GameCard(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(
                 onClick = onOpenPresets,
-                shape = RoundedCornerShape(11.dp)
+                modifier = Modifier.height(42.dp),
+                shape = RoundedCornerShape(11.dp),
+                border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
             ) {
+                MiniVectorIcon("sliders", accent, Modifier.size(13.dp))
+                Spacer(Modifier.width(5.dp))
                 Text(if (isId) "Preset" else "Preset", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             Button(
                 onClick = { if (enabled) onLaunch(mode) },
                 enabled = enabled,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).height(42.dp),
                 shape = RoundedCornerShape(11.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldNeon)
             ) {
+                if (!launching) {
+                    MiniVectorIcon("play", Color.Black, Modifier.size(13.dp))
+                    Spacer(Modifier.width(6.dp))
+                }
                 Text(
                     if (launching) (if (isId) "Menyiapkan..." else "Preparing...")
                     else (if (isId) "Mainkan" else "Launch"),
@@ -508,6 +552,7 @@ private fun AddGameDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val theme = LocalAppTheme.current
     var apps by remember { mutableStateOf<List<InstalledGame>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
@@ -523,70 +568,88 @@ private fun AddGameDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF121826))
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = theme.cardBg),
+            border = BorderStroke(1.dp, theme.borderSubtle)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     if (isId) "Tambah Game Manual" else "Add Game Manually",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.ExtraBold,
                     fontSize = 16.sp
                 )
+                Spacer(Modifier.height(2.dp))
                 Text(
                     if (isId) "Pilih aplikasi yang belum terdeteksi sebagai game."
                     else "Pick an app that isn't detected as a game.",
-                    color = Color(0xFF94A3B8),
-                    fontSize = 11.sp
+                    color = TextSecondary,
+                    fontSize = 11.5.sp
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it.take(60) },
                     singleLine = true,
-                    placeholder = { Text(if (isId) "Cari aplikasi..." else "Search apps...") },
+                    shape = RoundedCornerShape(12.dp),
+                    placeholder = { Text(if (isId) "Cari aplikasi..." else "Search apps...", color = TextMuted, fontSize = 13.sp) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        focusedBorderColor = theme.accent,
+                        unfocusedBorderColor = theme.borderSubtle,
+                        cursorColor = theme.accent,
+                        focusedContainerColor = theme.bgDark.copy(alpha = 0.6f),
+                        unfocusedContainerColor = theme.bgDark.copy(alpha = 0.4f)
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 if (loading) {
-                    Text(if (isId) "Memuat..." else "Loading...", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                    Text(if (isId) "Memuat..." else "Loading...", color = TextSecondary, fontSize = 12.sp)
                 } else {
                     LazyColumn(
-                        modifier = Modifier.heightIn(max = 380.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier.heightIn(max = 360.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         items(filtered, key = { it.packageName }) { app ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable {
+                                    .tactileClickable {
                                         GameLauncher.addManualGame(app.packageName)
                                         onAdded()
                                         onDismiss()
                                     }
-                                    .padding(6.dp),
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(theme.bgDark.copy(alpha = 0.45f))
+                                    .padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 app.icon?.let {
                                     Image(
                                         bitmap = it,
                                         contentDescription = app.label,
-                                        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp))
+                                        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
                                     )
                                 }
                                 Spacer(Modifier.width(10.dp))
                                 Column {
-                                    Text(app.label, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(app.packageName, color = Color(0xFF94A3B8), fontSize = 9.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(app.label, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(app.packageName, color = TextSecondary, fontSize = 9.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
-                    Text(if (isId) "Tutup" else "Close", color = Color.White)
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    border = BorderStroke(1.dp, theme.borderSubtle)
+                ) {
+                    Text(if (isId) "Tutup" else "Close", color = TextPrimary, fontWeight = FontWeight.Bold)
                 }
             }
         }
