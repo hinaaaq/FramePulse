@@ -11,8 +11,8 @@ android {
         applicationId = "com.shin.framepulse"
         minSdk = 26
         targetSdk = 34
-        versionCode = 110
-        versionName = "1.3.0"
+        versionCode = 111
+        versionName = "1.3.1"
     }
 
     signingConfigs {

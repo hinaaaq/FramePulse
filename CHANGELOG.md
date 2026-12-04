@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.1] - 2026-12-04
+
+### Fixed
+- **Fix Layar Game Ke-Crop / Zoom-In (Android 14–16 / One UI):** Menghapus paksaan `--downscale < 1.0` (`0.85`/`0.80`/`0.75`) pada [`GameLauncher`](app/src/main/java/com/shin/framepulse/GameLauncher.kt) dan [`GameProfileEngine`](app/src/main/java/com/shin/framepulse/GameProfileEngine.kt) yang menyebabkan game seperti Valorant Mobile terpotong di tepi layar.
+- **Auto-Heal Game yang Terlanjur Ke-Crop:** Setiap 1-tap Launch maupun tombol *Pulihkan Tweak* kini otomatis membersihkan `device_config delete game_overlay` dan menjalankan `cmd game set --downscale disable` agar resolusi game langsung kembali normal 100%.
+
 ## [1.3.0] - 2026-12-02
 
 ### Added

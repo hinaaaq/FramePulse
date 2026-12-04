@@ -158,10 +158,28 @@ object ShizukuPerformanceTweaks {
         restoreStandbyBuckets()
         applyRefreshRateLock(0)
         setGamingVisualMode(false)
+        val targets = buildSet {
+            val lastPkg = ShizukuShell.sanitizePackage(Prefs.lastGamePackage)
+            if (lastPkg.isNotBlank() && lastPkg != "com.shin.framepulse") add(lastPkg)
+            addAll(GameProfileEngine.allKnownGamePackages)
+        }
+        val resetScript = buildString {
+            for (rawPkg in targets) {
+                val pkg = ShizukuShell.sanitizePackage(rawPkg)
+                if (pkg.isEmpty()) continue
+                append("if pm path '$pkg' >/dev/null 2>&1; then ")
+                append("device_config delete game_overlay '$pkg' >/dev/null 2>&1; ")
+                append("cmd game mode standard '$pkg' >/dev/null 2>&1; ")
+                append("cmd game set --mode 1 --downscale disable '$pkg' >/dev/null 2>&1; ")
+                append("fi; ")
+            }
+            append("true")
+        }
+        ShizukuShell.exec(resetScript, timeoutMs = 12_000L)
         return if (isId()) {
-            "Semua tweak dipulihkan (Standby Active, Hz Auto, Visual Normal)"
+            "Semua tweak dipulihkan (Standby Active, Hz Auto, Visual & Skala Game Normal)"
         } else {
-            "All tweaks restored (Standby Active, Auto Hz, Normal Visuals)"
+            "All tweaks restored (Standby Active, Auto Hz, Normal Visuals & Game Scale)"
         }
     }
 }

@@ -199,12 +199,20 @@ object GameLauncher {
             GameLaunchMode.MAX_PERFORMANCE -> "performance"
             GameLaunchMode.AUTO_BEST -> if (preset?.gameMode == "battery") "battery" else "performance"
         }
+        // Always clear any stuck downscale override so One UI / Android 14-16 games never crop or zoom
+        ShizukuShell.exec("device_config delete game_overlay '$pkg' >/dev/null 2>&1; true", 5_000L)
         var ok = ShizukuShell.exec("cmd game mode $modeName '$pkg'", 8_000L).first
 
         if (mode == GameLaunchMode.AUTO_BEST && preset != null && modeName == "performance") {
-            val scale = preset.downscale.filter { it.isDigit() || it == '.' }.ifBlank { "0.85" }
             val fps = preset.targetFps.coerceIn(30, 144)
-            ok = ShizukuShell.exec("cmd game set --mode 2 --downscale $scale --fps $fps '$pkg'", 8_000L).first || ok
+            ok = ShizukuShell.exec("cmd game set --mode 2 --downscale disable --fps $fps '$pkg'", 8_000L).first || ok
+        } else {
+            val modeNum = when (modeName) {
+                "performance" -> 2
+                "battery" -> 3
+                else -> 1
+            }
+            ShizukuShell.exec("cmd game set --mode $modeNum --downscale disable '$pkg'", 6_000L)
         }
         return ok
     }
