@@ -182,12 +182,28 @@ object GameBooster {
             return false to if (isId()) "Shizuku belum aktif. Jalankan & izinkan Shizuku dulu." else "Shizuku is not active. Start & grant Shizuku first."
         }
         val (ok, out) = ShizukuShell.exec(GameProfileEngine.buildApplyScript(preset), timeoutMs = 15_000L)
-        val okCount = out.lines().lastOrNull()?.trim()?.toIntOrNull() ?: 0
-        if (!ok || okCount <= 0) {
+        val parts = out.lines().lastOrNull()?.trim()?.split(':').orEmpty()
+        val foundCount = parts.getOrNull(0)?.toIntOrNull() ?: 0
+        val okCount = parts.getOrNull(1)?.toIntOrNull() ?: 0
+        if (!ok) {
             return false to if (isId()) {
                 "Gagal menerapkan preset ${preset.name} (cek izin Shizuku)"
             } else {
                 "Failed to apply ${preset.name} preset (check Shizuku permission)"
+            }
+        }
+        if (foundCount <= 0) {
+            return false to if (isId()) {
+                "${preset.name} belum terpasang di perangkat ini (gunakan tab Game untuk game lain)"
+            } else {
+                "${preset.name} is not installed on this device (use the Games tab for other games)"
+            }
+        }
+        if (okCount <= 0) {
+            return false to if (isId()) {
+                "Gagal menerapkan Game Mode untuk ${preset.name} di ROM ini"
+            } else {
+                "Could not apply Game Mode for ${preset.name} on this ROM"
             }
         }
         preset.packages.firstOrNull()?.let { firstPkg ->
@@ -196,11 +212,14 @@ object GameBooster {
                 Prefs.lastGamePackage = safe
             }
         }
-        lastBoostSummary = "${preset.name} (${preset.downscale}x • ${preset.targetFps} FPS)"
+        val isNative = preset.downscale == "disable" || preset.downscale == "1.0"
+        val scaleSummary = if (isNative) "Native Res" else "${preset.downscale}x"
+        lastBoostSummary = "${preset.name} ($scaleSummary • ${preset.targetFps} FPS)"
         val msg = if (isId()) {
-            "Preset ${preset.name} aktif (Scale ${preset.downscale}x • Target ${preset.targetFps} FPS)"
+            val scaleId = if (isNative) "Resolusi Native" else "Scale ${preset.downscale}x"
+            "Preset ${preset.name} aktif ($scaleId • Target ${preset.targetFps} FPS)"
         } else {
-            "${preset.name} preset active (Scale ${preset.downscale}x • Target ${preset.targetFps} FPS)"
+            "${preset.name} preset active ($scaleSummary • Target ${preset.targetFps} FPS)"
         }
         return true to msg
     }

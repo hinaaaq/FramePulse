@@ -65,7 +65,7 @@ object GameLauncher {
     @Suppress("DEPRECATION")
     private fun isGameApp(ai: ApplicationInfo): Boolean {
         val legacyFlag = (ai.flags and ApplicationInfo.FLAG_IS_GAME) != 0
-        val category = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && ai.category == ApplicationInfo.CATEGORY_GAME
+        val category = ai.category == ApplicationInfo.CATEGORY_GAME
         return legacyFlag || category || ai.packageName in GameProfileEngine.allKnownGamePackages
     }
 
@@ -142,7 +142,7 @@ object GameLauncher {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
             // A previous session on another game must be rolled back first.
-            if (Prefs.sessionActive || NetworkStabilizer.hasPendingRestore) restoreAll(app)
+            if (Prefs.sessionActive || (!NetworkStabilizer.manualOn && NetworkStabilizer.hasPendingRestore)) restoreAll()
 
             Prefs.sessionPackage = pkg
             Prefs.sessionStartMs = System.currentTimeMillis()
@@ -156,7 +156,7 @@ object GameLauncher {
 
             // 1) Best settings for profile + device
             if (ShizukuShell.isReady()) {
-                shizukuApplied = applyShizukuProfile(app, pkg, mode, preset)
+                shizukuApplied = applyShizukuProfile(pkg, mode, preset)
                 lockedHz = chooseHz(app, mode, preset)
                 if (lockedHz > 0) {
                     Prefs.sessionPrevLockedHz = Prefs.lockedRefreshRateHz
@@ -184,7 +184,7 @@ object GameLauncher {
             LaunchReport(intent, shizukuApplied, net, hud, lockedHz)
         }
 
-    private fun applyShizukuProfile(context: Context, pkg: String, mode: GameLaunchMode, preset: GamePreset?): Boolean {
+    private fun applyShizukuProfile(pkg: String, mode: GameLaunchMode, preset: GamePreset?): Boolean {
         // animator_duration_scale 0.5 (record previous value first; 0.5 not 0 so animators never freeze)
         if (!Prefs.sessionAnimModified) {
             val (_, raw) = ShizukuShell.exec("settings get global animator_duration_scale", 5_000L)
@@ -224,12 +224,12 @@ object GameLauncher {
         get() = Prefs.sessionActive || NetworkStabilizer.hasPendingRestore
 
     /**
-     * Restores every temporary tweak: restrict-background, Wi-Fi scan, WifiLock,
+     * Restores every temporary tweak: restrict-background, Wi-Fi scan, WifiLock (unless manualOn),
      * animator_duration_scale and the session refresh-rate lock. Blocking; idempotent.
      * Returns true when nothing is left pending.
      */
-    fun restoreAll(context: Context): Boolean {
-        var complete = NetworkStabilizer.deactivate()
+    fun restoreAll(): Boolean {
+        var complete = if (NetworkStabilizer.manualOn) true else NetworkStabilizer.deactivate()
 
         if (Prefs.sessionAnimModified) {
             if (ShizukuShell.isReady()) {
@@ -262,10 +262,10 @@ object GameLauncher {
      * Does nothing while the HUD service is alive (it owns the session) or a manual
      * Network Stabilizer toggle is on.
      */
-    fun recoverIfOrphaned(context: Context) {
+    fun recoverIfOrphaned() {
         if (!hasPendingRestore) return
         if (OverlayService.isRunning || NetworkStabilizer.manualOn) return
         if (Prefs.sessionActive && System.currentTimeMillis() - Prefs.sessionStartMs < 20_000L) return
-        restoreAll(context)
+        restoreAll()
     }
 }

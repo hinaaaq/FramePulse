@@ -57,8 +57,29 @@ class OverlayService : Service() {
         const val ACTION_QUICK_BOOST = "com.shin.framepulse.QUICK_BOOST"
         private const val CHANNEL_ID = "framepulse_overlay_channel"
         private const val NOTIF_ID = 1001
-        private const val EXIT_DEBOUNCE_TICKS = 5
+        private const val EXIT_AWAY_SCORE_THRESHOLD = 30
         private const val NEVER_OPENED_TIMEOUT_MS = 60_000L
+
+        private val EXEMPT_SESSION_PKGS = setOf(
+            "com.shin.framepulse",
+            "com.android.systemui",
+            "moe.shizuku.privileged.api",
+            "com.google.android.permissioncontroller",
+            "com.android.permissioncontroller",
+            "com.google.android.gms",
+            "com.google.android.play.games",
+            "com.samsung.android.game.gametools",
+            "com.samsung.android.game.gos"
+        )
+
+        private val OAUTH_LOGIN_PKGS = setOf(
+            "com.tencent.mm",
+            "com.tencent.mobileqq",
+            "com.facebook.katana",
+            "com.garena.gaslite",
+            "com.android.chrome",
+            "com.sec.android.app.sbrowser"
+        )
 
         private const val COL_FPS_GOOD = 0xFF22C55E.toInt()
         private const val COL_FPS_MID = 0xFFFACC15.toInt()
@@ -248,9 +269,10 @@ class OverlayService : Service() {
                 applyVisualConfig()
                 monitor.start()
                 syncQsTile()
-                if (Prefs.turboAutoBoost) {
-                    workerExecutor.execute {
-                        try { GameBooster.runQuickBoost(this) } catch (_: Throwable) {}
+                workerExecutor.execute {
+                    runCatching { ShizukuPerformanceTweaks.healLegacyDownscaleOverrides() }
+                    if (Prefs.turboAutoBoost) {
+                        runCatching { GameBooster.runQuickBoost(this) }
                     }
                 }
                 mainHandler.removeCallbacks(updateRunnable)
@@ -277,7 +299,7 @@ class OverlayService : Service() {
         lastTelemetry?.let { renderTelemetry(it) }
     }
 
-    @SuppressLint("ClickableViewAccessibility")
+    @SuppressLint("ClickableViewAccessibility", "SetTextI18n")
     private fun setupOverlayView() {
         val density = resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
@@ -487,7 +509,6 @@ class OverlayService : Service() {
         var initialY = 0
         var initialTouchX = 0f
         var initialTouchY = 0f
-        var lastTapTimeMs = 0L
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
         var preMiniLayout = if (Prefs.layoutMode == Prefs.LAYOUT_MINI) Prefs.LAYOUT_HORIZONTAL else Prefs.layoutMode
         startAutoVisibilityWatcher()
@@ -510,7 +531,13 @@ class OverlayService : Service() {
                     val dx = (event.rawX - initialTouchX).toInt()
                     val dy = (event.rawY - initialTouchY).toInt()
                     // Finger jitter below the platform touch slop is still a tap, never a drag.
-                    if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) moved = true
+                    if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
+                        moved = true
+                        pendingSingleTap?.let {
+                            mainHandler.removeCallbacks(it)
+                            pendingSingleTap = null
+                        }
+                    }
                     if (moved) {
                         layoutParams.x = initialX + dx
                         layoutParams.y = initialY + dy
@@ -534,10 +561,12 @@ class OverlayService : Service() {
                         saveFractionPosition()
                         pushLayoutParams()
                     } else {
-                        val nowTap = System.currentTimeMillis()
-                        if (nowTap - lastTapTimeMs < 320L) {
+                        val existingTap = pendingSingleTap
+                        if (existingTap != null) {
+                            // Double-tap: cancel pending single-tap so quickActionRow never flips accidentally!
+                            mainHandler.removeCallbacks(existingTap)
+                            pendingSingleTap = null
                             rootContainer?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            lastTapTimeMs = 0L
                             val isId = AppStrings.resolveLangCode() == "id"
                             if (Prefs.layoutMode == Prefs.LAYOUT_MINI) {
                                 Prefs.layoutMode = preMiniLayout
@@ -549,6 +578,7 @@ class OverlayService : Service() {
                             } else {
                                 preMiniLayout = Prefs.layoutMode
                                 Prefs.layoutMode = Prefs.LAYOUT_MINI
+                                Prefs.showQuickButtons = false
                                 Toast.makeText(
                                     this,
                                     if (isId) "HUD: Mode Mini (Double-Tap)" else "HUD: Mini Mode (Double-Tap)",
@@ -557,11 +587,16 @@ class OverlayService : Service() {
                             }
                             refreshVisualStateInProcess()
                         } else {
-                            lastTapTimeMs = nowTap
-                            Prefs.showQuickButtons = !Prefs.showQuickButtons
-                            recBtnView?.text = if (TelemetryHub.isRecording) "STOP" else "REC"
-                            quickActionRow?.visibility =
-                                if (Prefs.showQuickButtons && !isTouchLocked) View.VISIBLE else View.GONE
+                            val singleTapTask = Runnable {
+                                pendingSingleTap = null
+                                if (!isRunning || activeInstance !== this || isTouchLocked) return@Runnable
+                                Prefs.showQuickButtons = !Prefs.showQuickButtons
+                                recBtnView?.text = if (TelemetryHub.isRecording) "STOP" else "REC"
+                                quickActionRow?.visibility =
+                                    if (Prefs.showQuickButtons && !isTouchLocked) View.VISIBLE else View.GONE
+                            }
+                            pendingSingleTap = singleTapTask
+                            mainHandler.postDelayed(singleTapTask, 260L)
                         }
                     }
                     true
@@ -576,8 +611,8 @@ class OverlayService : Service() {
         rootContainer?.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, orr, ob ->
             if ((r - l) != (orr - ol) || (b - t) != (ob - ot)) {
                 if (!isDraggingHud) {
-                    applyFractionPosition(isLandscape())
-                    pushLayoutParams()
+                    mainHandler.removeCallbacks(relayoutHudRunnable)
+                    mainHandler.post(relayoutHudRunnable)
                 }
             }
         }
@@ -586,6 +621,19 @@ class OverlayService : Service() {
 
     @Volatile
     private var isDraggingHud = false
+
+    private var pendingSingleTap: Runnable? = null
+
+    private val relayoutHudRunnable = Runnable {
+        if (isRunning && activeInstance === this && !isDraggingHud) {
+            val prevX = layoutParams.x
+            val prevY = layoutParams.y
+            applyFractionPosition(isLandscape())
+            if (layoutParams.x != prevX || layoutParams.y != prevY) {
+                pushLayoutParams()
+            }
+        }
+    }
 
     private fun pushLayoutParams() {
         rootContainer?.let {
@@ -794,6 +842,7 @@ class OverlayService : Service() {
         refreshNotificationNow(lastTelemetry)
     }
 
+    @SuppressLint("SetTextI18n")
     private fun renderTelemetry(data: TelemetryData) {
         val mode = effectiveLayout()
         val style = effectiveStyle()
@@ -1030,14 +1079,17 @@ class OverlayService : Service() {
             isRunning = false
             isTouchLocked = false
             syncQsTile()
-            val appCtx = applicationContext
             Thread {
                 try { GameBooster.shutdownSafely() } catch (_: Throwable) {}
-                // HUD gone → release WifiLock and undo every temporary session tweak.
-                try { GameLauncher.restoreAll(appCtx) } catch (_: Throwable) {}
-                try { NetworkStabilizer.deactivate(); NetworkStabilizer.manualOn = false } catch (_: Throwable) {}
+                // Restore temporary launcher session tweaks, while respecting manual Network Stabilizer toggle.
+                if (Prefs.sessionActive) {
+                    try { GameLauncher.restoreAll() } catch (_: Throwable) {}
+                } else if (!NetworkStabilizer.manualOn) {
+                    try { NetworkStabilizer.deactivate() } catch (_: Throwable) {}
+                }
             }.start()
         }
+        pendingSingleTap = null
         mainHandler.removeCallbacksAndMessages(null)
         monitor.stop()
         workerExecutor.shutdownNow()
@@ -1066,12 +1118,19 @@ class OverlayService : Service() {
     // ---- Auto-restore when the launched game session ends ----
     private var trackedSessionStartMs = 0L
     private var sessionSeenGame = false
-    private var sessionAwayTicks = 0
+    private var sessionAwayScore = 0
     private val sessionRestoring = AtomicBoolean(false)
 
+    private fun isHomeLauncherPkg(pkg: String): Boolean {
+        return pkg.contains("launcher", ignoreCase = true) ||
+            pkg.contains("trebuchet", ignoreCase = true) ||
+            pkg.endsWith(".home", ignoreCase = true)
+    }
+
     /**
-     * Called once per second. Debounced (≈5 s away from the game) so pulling the notification
-     * shade or a short permission popup never tears the tweaks down prematurely.
+     * Called once per second. Smartly debounced so pulling the notification shade, tweaking
+     * FramePulse itself, or completing a 25s WeChat/QQ/Browser OAuth login never tears tweaks down,
+     * while exiting to the Home Launcher restores everything cleanly in ~6 seconds.
      */
     private fun checkGameSessionExit() {
         if (!Prefs.sessionActive) {
@@ -1082,30 +1141,38 @@ class OverlayService : Service() {
         if (start != trackedSessionStartMs) {
             trackedSessionStartMs = start
             sessionSeenGame = false
-            sessionAwayTicks = 0
+            sessionAwayScore = 0
         }
         val gamePkg = Prefs.sessionPackage
         val fg = TelemetryHub.activeForegroundPkg.orEmpty()
         when {
-            gamePkg.isBlank() -> sessionAwayTicks = EXIT_DEBOUNCE_TICKS
+            gamePkg.isBlank() -> sessionAwayScore = EXIT_AWAY_SCORE_THRESHOLD
             fg == gamePkg -> {
                 sessionSeenGame = true
-                sessionAwayTicks = 0
+                sessionAwayScore = 0
             }
-            fg.isBlank() || fg == "com.android.systemui" -> Unit // unknown / transient: neither away nor back
+            fg.isBlank() || fg in EXEMPT_SESSION_PKGS || fg.startsWith("com.android.systemui") -> {
+                // Transient system UI, permission dialog, or FramePulse settings: never count away
+            }
             else -> {
                 val neverOpened = System.currentTimeMillis() - start > NEVER_OPENED_TIMEOUT_MS
-                if (sessionSeenGame || neverOpened) sessionAwayTicks++
+                if (sessionSeenGame || neverOpened) {
+                    val step = when {
+                        isHomeLauncherPkg(fg) -> 5 // ~6s on Home screen -> clean restore
+                        fg in OAUTH_LOGIN_PKGS -> 1 // ~30s grace for WeChat/QQ/Browser game login
+                        else -> 2 // ~15s grace for quick chat reply
+                    }
+                    sessionAwayScore += step
+                }
             }
         }
-        if (sessionAwayTicks >= EXIT_DEBOUNCE_TICKS && sessionRestoring.compareAndSet(false, true)) {
+        if (sessionAwayScore >= EXIT_AWAY_SCORE_THRESHOLD && sessionRestoring.compareAndSet(false, true)) {
             val stopHudAfter = Prefs.sessionStartedHud
-            val appCtx = applicationContext
             workerExecutor.execute {
-                val done = try { GameLauncher.restoreAll(appCtx) } catch (_: Throwable) { false }
+                val done = try { GameLauncher.restoreAll() } catch (_: Throwable) { false }
                 mainHandler.post {
                     sessionRestoring.set(false)
-                    sessionAwayTicks = 0
+                    sessionAwayScore = 0
                     val isId = AppStrings.resolveLangCode() == "id"
                     Toast.makeText(
                         this,

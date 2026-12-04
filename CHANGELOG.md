@@ -4,7 +4,11 @@
 
 ### Fixed
 - **Fix Layar Game Ke-Crop / Zoom-In (Android 14–16 / One UI):** Menghapus paksaan `--downscale < 1.0` (`0.85`/`0.80`/`0.75`) pada [`GameLauncher`](app/src/main/java/com/shin/framepulse/GameLauncher.kt) dan [`GameProfileEngine`](app/src/main/java/com/shin/framepulse/GameProfileEngine.kt) yang menyebabkan game seperti Valorant Mobile terpotong di tepi layar.
-- **Auto-Heal Game yang Terlanjur Ke-Crop:** Setiap 1-tap Launch maupun tombol *Pulihkan Tweak* kini otomatis membersihkan `device_config delete game_overlay` dan menjalankan `cmd game set --downscale disable` agar resolusi game langsung kembali normal 100%.
+- **Auto-Heal Otomatis Saat Startup (`ShizukuPerformanceTweaks.healLegacyDownscaleOverrides`):** Membersihkan sisa `device_config game_overlay` & mereset `--downscale disable` secara otomatis begitu Shizuku aktif — bahkan jika game dibuka langsung dari *Home Screen* tanpa lewat tab Games.
+- **Fix Double-Tap HUD Membuka Bar Tombol Secara Tidak Sengaja (`OverlayService`):** Memisahkan gesture *single-tap* vs *double-tap* dengan debounce 260 ms sehingga *double-tap* ke Mode Mini selalu bersih tanpa memunculkan baris `BST REC MODE LOCK X`.
+- **Proteksi Sesi Saat Login In-Game (WeChat / QQ / Browser OAuth) & Buka FramePulse:** Sesi game aktif kini tidak lagi terputus prematur saat *popup* login OAuth muncul hingga ~30 detik atau saat pengguna membuka FramePulse untuk mengatur HUD, namun tetap otomatis pulih dalam ~6 detik saat keluar ke *Home Screen*.
+- **Isolasi Manual Network Stabilizer:** Mematikan HUD atau mengakhiri sesi game kini tidak lagi mematikan *Network Stabilizer* yang dinyalakan manual oleh pengguna di tab Games.
+- **Perbaikan Teks Preset (`Scale disablex` → `Resolusi Native`) & Validasi Paket Game:** Memperbaiki format status preset di [`GameBooster`](app/src/main/java/com/shin/framepulse/GameBooster.kt), memperbarui deskripsi [`GamePresetDialog`](app/src/main/java/com/shin/framepulse/GamePresetDialog.kt), menyinkronkan preview HUD 1:1 (Ping & 1% Low), menambahkan game manual ke deteksi *Auto-Show HUD*, serta membersihkan seluruh *Android Lint error* dan *Kotlin compiler warnings*.
 
 ## [1.3.0] - 2026-12-02
 

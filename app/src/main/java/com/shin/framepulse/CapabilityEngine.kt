@@ -54,7 +54,7 @@ object CapabilityEngine {
     ): DeviceCapabilities {
         val api = Build.VERSION.SDK_INT
         val overlay = runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false)
-        val notifOk = if (api >= Build.VERSION_CODES.TIRAMISU) {
+        val notifOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         } else {
             true
@@ -66,7 +66,7 @@ object CapabilityEngine {
 
         return DeviceCapabilities(
             androidApiLevel = api,
-            androidApiReady = api >= Build.VERSION_CODES.O,
+            androidApiReady = true,
             overlayReady = overlay,
             notificationReady = notifOk,
             shizukuBinderAlive = binder,
@@ -153,15 +153,16 @@ private fun CapabilityBadgeItem(
     active: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val theme = LocalAppTheme.current
     val color = if (active) EmeraldNeon else TextMuted
     val symbol = if (active) "✓" else "—"
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(if (active) EmeraldNeon.copy(alpha = 0.10f) else Color(0xFF080E1B))
+            .background(if (active) EmeraldNeon.copy(alpha = 0.10f) else theme.bgDark.copy(alpha = 0.72f))
             .border(
                 width = 1.dp,
-                color = if (active) EmeraldNeon.copy(alpha = 0.35f) else CardBorder,
+                color = if (active) EmeraldNeon.copy(alpha = 0.35f) else theme.borderSubtle,
                 shape = RoundedCornerShape(10.dp)
             )
             .padding(horizontal = 10.dp, vertical = 8.dp),

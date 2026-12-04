@@ -30,26 +30,24 @@ object Prefs {
     const val THEME_VIOLET = "VIOLET"
 
     @Volatile
-    private var appCtx: Context? = null
-
-    @Volatile
     private var cachedSp: SharedPreferences? = null
 
+    @Volatile
+    private var crashLogFile: File? = null
+
     fun init(context: Context) {
-        if (appCtx == null) {
+        if (cachedSp == null || crashLogFile == null) {
             val ctx = context.applicationContext
-            appCtx = ctx
             cachedSp = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            crashLogFile = File(ctx.filesDir, CRASH_FILE_NAME)
         }
     }
 
     private fun sp(): SharedPreferences {
-        cachedSp?.let { return it }
-        val ctx = appCtx ?: throw IllegalStateException("Prefs.init() must be called first")
-        return ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).also { cachedSp = it }
+        return cachedSp ?: throw IllegalStateException("Prefs.init() must be called first")
     }
 
-    private fun crashFile(): File? = appCtx?.let { File(it.filesDir, CRASH_FILE_NAME) }
+    private fun crashFile(): File? = crashLogFile
 
     var layoutMode: String
         get() = sp().getString("layout_mode", LAYOUT_HORIZONTAL) ?: LAYOUT_HORIZONTAL
@@ -343,4 +341,9 @@ object Prefs {
         val safe = ShizukuShell.sanitizePackage(pkg)
         if (safe.isNotEmpty()) sp().edit().putString("game_mode_$safe", mode.name).apply()
     }
+
+    /** Tracks whether v1.3.1+ startup healing has cleared legacy v1.3.0 game downscale overrides. */
+    var downscaleHealedVersion: Int
+        get() = sp().getInt("downscale_healed_ver", 0)
+        set(v) = sp().edit().putInt("downscale_healed_ver", v).apply()
 }

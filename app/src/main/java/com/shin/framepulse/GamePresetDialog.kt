@@ -1,6 +1,7 @@
 package com.shin.framepulse
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,26 +27,29 @@ fun GamePresetDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val theme = LocalAppTheme.current
     val isId = AppStrings.resolveLangCode() == "id"
     var busyId by remember { mutableStateOf<String?>(null) }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF121826))
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = theme.cardBg),
+            border = BorderStroke(1.dp, theme.borderSubtle)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     if (isId) "Preset Per-Game (Shizuku)" else "Per-Game Presets (Shizuku)",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.ExtraBold,
                     fontSize = 16.sp
                 )
                 Text(
-                    if (isId) "Eksekusi langsung Android Game Mode & GPU downscale (100% Gratis)."
-                    else "Applies Android Game Mode & GPU resolution scaling directly (100% Free).",
-                    color = Color(0xFF94A3B8),
-                    fontSize = 11.sp
+                    if (isId) "Menerapkan Android Game Mode, target FPS & skala animasi (Resolusi Native 1:1 — 100% Gratis)."
+                    else "Applies Android Game Mode, target FPS & animation scale (1:1 Native Resolution — 100% Free).",
+                    color = TextSecondary,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp
                 )
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(
@@ -55,11 +59,12 @@ fun GamePresetDialog(
                     items(GameProfileEngine.presets) { preset ->
                         Card(
                             shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))
+                            colors = CardDefaults.cardColors(containerColor = theme.surfaceElevated),
+                            border = BorderStroke(1.dp, theme.borderSubtle)
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text(preset.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text(preset.summary, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                                Text(preset.name, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(preset.summary, color = TextSecondary, fontSize = 11.sp)
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(

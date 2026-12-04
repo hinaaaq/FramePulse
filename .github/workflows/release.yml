@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (contoh: v1.2.3)'
+        description: 'Release tag (contoh: v1.3.1)'
         required: true
-        default: 'v1.2.3'
+        default: 'v1.3.1'
 
 permissions:
   contents: write
@@ -101,6 +101,9 @@ jobs:
           {
             echo "## FramePulse ${TAG} — 100% Free Edition (Stable Release)"
             echo ""
+            echo "- **Fix Anti-Crop / Resolusi Native 1:1 (One UI / Android 14–16):** Mencegah layar game ke-zoom/terpotong + auto-heal otomatis saat Shizuku aktif."
+            echo "- **Built-in Game Launcher & Network Stabilizer:** 1-tap Mainkan game (Game Mode, Hz Lock, Wi-Fi Low-Latency, Background Data Guard, Private DNS, Live Ping/Jitter) + auto-restore cerdas."
+            echo "- **Free-Position HUD & Redesign UI Modern:** Geser HUD ke titik mana pun di layar (Portrait & Landscape terpisah), double-tap Mode Mini bersih, serta animasi pegas responsif."
             echo "- **100% Gratis Selamanya Tanpa Langganan & Tanpa Iklan** — seluruh 7 tema warna aplikasi, 5 aksen neon HUD, sensor SurfaceFlinger/Shizuku, dan ekspor Benchmark CSV/PNG terbuka penuh untuk semua pengguna."
             echo "- Jika aplikasi ini bermanfaat buat sesi gaming kamu, boleh traktir dev buat jajan secara sukarela lewat [Tako ☕](https://tako.id/Lazyperson)."
             echo ""

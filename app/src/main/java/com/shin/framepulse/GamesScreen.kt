@@ -138,7 +138,7 @@ private fun GamesTabContent(
                 OutlinedButton(
                     onClick = {
                         scope.launch {
-                            val done = withContext(Dispatchers.IO) { GameLauncher.restoreAll(context) }
+                            val done = withContext(Dispatchers.IO) { GameLauncher.restoreAll() }
                             sessionActive = Prefs.sessionActive
                             onSessionChanged()
                             if (done) toast("Semua tweak dipulihkan", "All tweaks restored")
@@ -370,7 +370,7 @@ private fun GamesTabContent(
                         sessionPkg = Prefs.sessionPackage
                         val started = runCatching { context.startActivity(intent) }.isSuccess
                         if (!started) {
-                            withContext(Dispatchers.IO) { GameLauncher.restoreAll(context) }
+                            withContext(Dispatchers.IO) { GameLauncher.restoreAll() }
                             sessionActive = Prefs.sessionActive
                             toast("Gagal membuka game", "Failed to open the game")
                         } else {

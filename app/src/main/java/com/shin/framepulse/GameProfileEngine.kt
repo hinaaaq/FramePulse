@@ -88,20 +88,21 @@ object GameProfileEngine {
         return buildString {
             // Use 0.5x instead of 0x so ValueAnimator-dependent UIs/games never freeze.
             // Always keep downscale disabled so One UI / Android 14-16 games never crop or zoom.
-            append("ok=0; ")
-            append("settings put global window_animation_scale 0.5 >/dev/null 2>&1 && ok=$((ok+1)); ")
+            append("found=0; ok=0; ")
+            append("settings put global window_animation_scale 0.5 >/dev/null 2>&1; ")
             append("settings put global transition_animation_scale 0.5 >/dev/null 2>&1; ")
             append("settings put global animator_duration_scale 0.5 >/dev/null 2>&1; ")
             for (rawPkg in preset.packages) {
                 val pkg = ShizukuShell.sanitizePackage(rawPkg)
                 if (pkg.isEmpty()) continue
                 append("if pm path '$pkg' >/dev/null 2>&1; then ")
+                append("found=$((found+1)); ")
                 append("device_config delete game_overlay '$pkg' >/dev/null 2>&1; ")
                 append("cmd game mode $modeName '$pkg' >/dev/null 2>&1 && ok=$((ok+1)); ")
                 append("cmd game set --mode $modeNum --downscale disable --fps $fps '$pkg' >/dev/null 2>&1 && ok=$((ok+1)); ")
                 append("fi; ")
             }
-            append("echo \"\$ok\"")
+            append("echo \"\$found:\$ok\"")
         }
     }
 

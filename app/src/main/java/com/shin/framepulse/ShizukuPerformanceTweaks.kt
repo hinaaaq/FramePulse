@@ -148,25 +148,83 @@ object ShizukuPerformanceTweaks {
         }
     }
 
+    private const val CURRENT_DOWNSCALE_HEAL_VERSION = 111
+
+    @Volatile
+    private var healingInFlight = false
+
+    private fun collectGameScaleTargets(includeOverlayList: Boolean = true): Set<String> {
+        val targets = LinkedHashSet<String>()
+        fun addSafe(raw: String?) {
+            val clean = ShizukuShell.sanitizePackage(raw)
+            if (clean.isNotEmpty() && clean != "com.shin.framepulse") targets.add(clean)
+        }
+        addSafe(Prefs.lastGamePackage)
+        addSafe(Prefs.sessionPackage)
+        Prefs.manualGamePackages.forEach { addSafe(it) }
+        GameProfileEngine.allKnownGamePackages.forEach { addSafe(it) }
+        if (includeOverlayList && isShizukuReady()) {
+            val (ok, out) = ShizukuShell.exec("device_config list game_overlay", timeoutMs = 5_000L)
+            if (ok) {
+                out.lineSequence().forEach { line ->
+                    val key = line.substringBefore('=').trim()
+                    addSafe(key)
+                }
+            }
+        }
+        return targets
+    }
+
     /**
-     * 1-Tap Reset: Pulihkan Standby Bucket, Refresh Rate (Auto), dan Gaming Visual Mode (Normal).
+     * Automatic migration healer: clears any persistent `--downscale 0.85` / `game_overlay`
+     * left behind by v1.3.0 even if the user launches games directly from their Home Screen.
+     */
+    fun healLegacyDownscaleOverrides() {
+        if (Prefs.downscaleHealedVersion >= CURRENT_DOWNSCALE_HEAL_VERSION) return
+        if (!isShizukuReady() || healingInFlight) return
+        healingInFlight = true
+        try {
+            val activePkg = if (Prefs.sessionActive) ShizukuShell.sanitizePackage(Prefs.sessionPackage) else ""
+            val targets = collectGameScaleTargets(includeOverlayList = true)
+            val script = buildString {
+                for (pkg in targets) {
+                    append("if pm path '$pkg' >/dev/null 2>&1; then ")
+                    append("device_config delete game_overlay '$pkg' >/dev/null 2>&1; ")
+                    if (pkg == activePkg) {
+                        append("cmd game set --mode 2 --downscale disable '$pkg' >/dev/null 2>&1; ")
+                    } else {
+                        append("cmd game set --mode 1 --downscale disable '$pkg' >/dev/null 2>&1; ")
+                    }
+                    append("fi; ")
+                }
+                append("true")
+            }
+            val (ok, _) = ShizukuShell.exec(script, timeoutMs = 15_000L)
+            if (ok) {
+                Prefs.downscaleHealedVersion = CURRENT_DOWNSCALE_HEAL_VERSION
+            }
+        } finally {
+            healingInFlight = false
+        }
+    }
+
+    /**
+     * 1-Tap Reset: Pulihkan Standby Bucket, Refresh Rate (Auto), Gaming Visual Mode, Network Stabilizer, dan Skala Game.
      */
     fun resetAllTweaks(): String {
         if (!isShizukuReady()) {
             return if (isId()) "Shizuku belum aktif" else "Shizuku is not active"
         }
+        NetworkStabilizer.manualOn = false
+        runCatching { GameLauncher.restoreAll() }
+        runCatching { NetworkStabilizer.deactivate() }
+        runCatching { GameBooster.shutdownSafely() }
         restoreStandbyBuckets()
         applyRefreshRateLock(0)
         setGamingVisualMode(false)
-        val targets = buildSet {
-            val lastPkg = ShizukuShell.sanitizePackage(Prefs.lastGamePackage)
-            if (lastPkg.isNotBlank() && lastPkg != "com.shin.framepulse") add(lastPkg)
-            addAll(GameProfileEngine.allKnownGamePackages)
-        }
+        val targets = collectGameScaleTargets(includeOverlayList = true)
         val resetScript = buildString {
-            for (rawPkg in targets) {
-                val pkg = ShizukuShell.sanitizePackage(rawPkg)
-                if (pkg.isEmpty()) continue
+            for (pkg in targets) {
                 append("if pm path '$pkg' >/dev/null 2>&1; then ")
                 append("device_config delete game_overlay '$pkg' >/dev/null 2>&1; ")
                 append("cmd game mode standard '$pkg' >/dev/null 2>&1; ")
@@ -175,11 +233,13 @@ object ShizukuPerformanceTweaks {
             }
             append("true")
         }
-        ShizukuShell.exec(resetScript, timeoutMs = 12_000L)
+        if (ShizukuShell.exec(resetScript, timeoutMs = 15_000L).first) {
+            Prefs.downscaleHealedVersion = CURRENT_DOWNSCALE_HEAL_VERSION
+        }
         return if (isId()) {
-            "Semua tweak dipulihkan (Standby Active, Hz Auto, Visual & Skala Game Normal)"
+            "Semua tweak dipulihkan (Standby Active, Hz Auto, Visual, Jaringan & Skala Game Normal)"
         } else {
-            "All tweaks restored (Standby Active, Auto Hz, Normal Visuals & Game Scale)"
+            "All tweaks restored (Standby Active, Auto Hz, Normal Visuals, Network & Game Scale)"
         }
     }
 }

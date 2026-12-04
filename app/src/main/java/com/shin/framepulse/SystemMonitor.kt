@@ -119,16 +119,17 @@ object TelemetryHub {
         if (clean.isEmpty() || GameBooster.isSystemOrSelfPkg(clean) || clean in nonGameUtilityPkgs) {
             return false
         }
-        if (clean in GameProfileEngine.allKnownGamePackages || clean == Prefs.lastGamePackage) {
+        if (clean in GameProfileEngine.allKnownGamePackages ||
+            clean in Prefs.manualGamePackages ||
+            clean == Prefs.lastGamePackage
+        ) {
             return true
         }
         return gamePkgCache.getOrPut(clean) {
             runCatching {
                 @Suppress("DEPRECATION")
                 val info = context.packageManager.getApplicationInfo(clean, 0)
-                val byCat = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    info.category == ApplicationInfo.CATEGORY_GAME
-                } else false
+                val byCat = info.category == ApplicationInfo.CATEGORY_GAME
                 @Suppress("DEPRECATION")
                 val byFlag = (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0
                 byCat || byFlag

@@ -111,6 +111,7 @@ fun buildFramePulseTypography(baseFont: FontFamily = FontFamily.SansSerif): Typo
 
 val FramePulseTypography = buildFramePulseTypography()
 
+@Suppress("ModifierParameter")
 @Composable
 fun FramePulseLogoMark(accent: Color, modifier: Modifier = Modifier.size(34.dp)) {
     Box(
@@ -347,6 +348,7 @@ fun StatusDotPill(label: String, color: Color, pulsing: Boolean = false) {
     }
 }
 
+@Suppress("ModifierParameter")
 @Composable
 fun PillChip(
     label: String,
@@ -439,6 +441,7 @@ fun SmoothMetricBar(
     }
 }
 
+@Suppress("ModifierParameter")
 @Composable
 fun ComposeSparkline(
     points: List<Int>,
@@ -606,6 +609,7 @@ fun HudLivePreviewBox(
         else -> Color(0xFFEF4444)
     }
 
+    val theme = LocalAppTheme.current
     val entries = buildList {
         if (layoutMode == Prefs.LAYOUT_MINI) {
             if (sFps) add(Triple("", "${telemetry.fps}FPS", fpsColor))
@@ -613,10 +617,22 @@ fun HudLivePreviewBox(
             if (sCpu) add(Triple("C ", "${telemetry.cpuLoadPercent}%", TextPrimary))
             if (sGpu && telemetry.gpuLoadPercent != null) add(Triple("G ", "${telemetry.gpuLoadPercent}%", PurpleGpu))
             if (sBatt) add(Triple("", "${telemetry.batteryPercent}%", EmeraldNeon))
+            if (sPing) {
+                val pCol = when {
+                    telemetry.pingMs < 0 -> TextSecondary
+                    telemetry.pingMs <= 60 -> Color(0xFF22C55E)
+                    telemetry.pingMs <= 120 -> Color(0xFFFACC15)
+                    else -> Color(0xFFEF4444)
+                }
+                add(Triple("", if (telemetry.pingMs >= 0) "${telemetry.pingMs}ms" else "--", pCol))
+            }
         } else {
             if (sFps) {
+                val lowPart = if (telemetry.isTrueGameFps && telemetry.onePercentLowFps > 0 && sFrameTime) {
+                    " (${telemetry.onePercentLowFps})"
+                } else ""
                 val ft = if (sFrameTime && telemetry.frameTimeMs > 0f) String.format(Locale.US, " %.1fms", telemetry.frameTimeMs) else ""
-                add(Triple("FPS ", "${telemetry.fps}$ft", fpsColor))
+                add(Triple("FPS ", "${telemetry.fps}$lowPart$ft", fpsColor))
             }
             if (sCpu) add(Triple("CPU ", "${telemetry.cpuLoadPercent}%", TextPrimary))
             if (sClock) add(Triple("CLK ", String.format(Locale.US, "%.2fG", telemetry.cpuMaxGhz), Color(0xFFCBD5E1)))
@@ -663,7 +679,7 @@ fun HudLivePreviewBox(
                     listOf(Color(0xFF0A1426), Color(0xFF132238), Color(0xFF080F1E))
                 )
             )
-            .border(1.dp, CardBorder, RoundedCornerShape(14.dp))
+            .border(1.dp, theme.borderSubtle, RoundedCornerShape(14.dp))
     ) {
         // Subtle simulated tactical game-backdrop grid
         Canvas(modifier = Modifier.matchParentSize()) {
@@ -730,7 +746,7 @@ fun HudLivePreviewBox(
                 Column {
                     if (hudStyle == Prefs.STYLE_DECK) {
                         Text(
-                            text = "FP PRO • SURFACEFLINGER",
+                            text = "FRAMEPULSE • SURFACEFLINGER",
                             color = accent,
                             fontSize = 8.sp,
                             fontWeight = FontWeight.Bold,
@@ -770,6 +786,7 @@ fun HudLivePreviewBox(
     }
 }
 
+@Suppress("ModifierParameter")
 @Composable
 fun MiniVectorIcon(type: String, tint: Color, modifier: Modifier = Modifier.size(16.dp)) {
     Canvas(modifier = modifier) {
@@ -956,6 +973,7 @@ fun MiniVectorIcon(type: String, tint: Color, modifier: Modifier = Modifier.size
     }
 }
 
+@Suppress("ModifierParameter")
 @Composable
 fun NavVectorIcon(index: Int, tint: Color, selected: Boolean = false, modifier: Modifier = Modifier.size(21.dp)) {
     val iconScale by animateFloatAsState(

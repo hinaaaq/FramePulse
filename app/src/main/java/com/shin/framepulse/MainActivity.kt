@@ -54,7 +54,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -115,6 +114,9 @@ class MainActivity : ComponentActivity() {
     ) { }
 
     private val shizukuListener = Shizuku.OnRequestPermissionResultListener { _, grantResult ->
+        if (grantResult == PackageManager.PERMISSION_GRANTED) {
+            Thread { runCatching { ShizukuPerformanceTweaks.healLegacyDownscaleOverrides() } }.start()
+        }
         runOnUiThread {
             val isId = AppStrings.resolveLangCode() == "id"
             if (grantResult == PackageManager.PERMISSION_GRANTED) {
@@ -382,8 +384,11 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                         TelemetryHub.isAppForeground = true
                         overlayGranted = Settings.canDrawOverlays(context)
                         serviceRunning = OverlayService.isRunning
-                        // Safety net: undo temporary game-session tweaks orphaned by a missed exit / process death
-                        Thread { runCatching { GameLauncher.recoverIfOrphaned(context.applicationContext) } }.start()
+                        // Safety net: undo orphaned session tweaks + auto-heal any legacy v1.3.0 game downscale
+                        Thread {
+                            runCatching { GameLauncher.recoverIfOrphaned() }
+                            runCatching { ShizukuPerformanceTweaks.healLegacyDownscaleOverrides() }
+                        }.start()
                         touchLocked = OverlayService.isTouchLocked
                         shizukuBinderAlive = localMonitor.isShizukuBinderAlive()
                         shizukuConnected = localMonitor.isShizukuReady()
@@ -459,6 +464,35 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                     globalOwnerFlag = owner
                     pushOverlayUpdate()
                 }
+            )
+        }
+        if (showHomePresets) {
+            GamePresetDialog(
+                onApplied = { syncUiFromPrefs() },
+                onDismiss = { showHomePresets = false }
+            )
+        }
+        if (showHomeLeaderboard) {
+            val lbEmail = Prefs.linkedGoogleEmail
+            LeaderboardDialog(
+                email = lbEmail,
+                isOwner = SupportConfig.isOwnerEmail(lbEmail),
+                onDismiss = { showHomeLeaderboard = false }
+            )
+        }
+        if (showHomeThemes) {
+            ThemePickerDialog(
+                currentTheme = activeAppTheme,
+                isOwner = globalOwnerFlag,
+                onSelect = { activeAppTheme = it },
+                onFontSelect = { activeAppFont = it },
+                onDismiss = { showHomeThemes = false }
+            )
+        }
+        if (showHomeAbout) {
+            AboutAppDialog(
+                isOwner = globalOwnerFlag,
+                onDismiss = { showHomeAbout = false }
             )
         }
 
@@ -651,8 +685,6 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 )
                                 Spacer(Modifier.height(10.dp))
                             }
-                            val homeEmail = Prefs.linkedGoogleEmail
-                            val ownerFlag = SupportConfig.isOwnerEmail(homeEmail)
                             ProHomeCommandHub(
                                 theme = activeAppTheme,
                                 fontFamily = activeAppFont.fontFamily,
@@ -661,27 +693,6 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 onOpenThemes = { showHomeThemes = true },
                                 onOpenAbout = { showHomeAbout = true }
                             )
-                            if (showHomePresets) {
-                                GamePresetDialog(
-                                    onApplied = { syncUiFromPrefs() },
-                                    onDismiss = { showHomePresets = false }
-                                )
-                            }
-                            if (showHomeLeaderboard) {
-                                LeaderboardDialog(email = homeEmail, isOwner = ownerFlag, onDismiss = { showHomeLeaderboard = false })
-                            }
-                            if (showHomeThemes) {
-                                ThemePickerDialog(
-                                    currentTheme = activeAppTheme,
-                                    isOwner = ownerFlag,
-                                    onSelect = { activeAppTheme = it },
-                                    onFontSelect = { activeAppFont = it },
-                                    onDismiss = { showHomeThemes = false }
-                                )
-                            }
-                            if (showHomeAbout) {
-                                AboutAppDialog(isOwner = ownerFlag, onDismiss = { showHomeAbout = false })
-                            }
                         }
 
                         item {
@@ -1735,26 +1746,26 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     PillChip("Esports", false, EmeraldNeon, modifier = Modifier.weight(1f)) {
                                         sFps = true; sFrameTime = false; sCpu = false; sClock = false
-                                        sGpu = false; sRam = false; sTemp = true; sBatt = false; sWatt = false; sNet = false
+                                        sGpu = false; sRam = false; sTemp = true; sBatt = false; sWatt = false; sNet = false; sPing = true
                                         Prefs.showFps = true; Prefs.showFrameTime = false; Prefs.showCpu = false; Prefs.showClock = false
                                         Prefs.showGpu = false; Prefs.showRam = false; Prefs.showTemp = true; Prefs.showBatteryPct = false
-                                        Prefs.showWatt = false; Prefs.showNet = false
+                                        Prefs.showWatt = false; Prefs.showNet = false; Prefs.showPing = true
                                         pushOverlayUpdate()
                                     }
                                     PillChip("Benchmark", false, activeAccent, modifier = Modifier.weight(1f)) {
                                         sFps = true; sFrameTime = true; sCpu = true; sClock = false
-                                        sGpu = true; sRam = false; sTemp = true; sBatt = false; sWatt = true; sNet = false
+                                        sGpu = true; sRam = false; sTemp = true; sBatt = false; sWatt = true; sNet = false; sPing = false
                                         Prefs.showFps = true; Prefs.showFrameTime = true; Prefs.showCpu = true; Prefs.showClock = false
                                         Prefs.showGpu = true; Prefs.showRam = false; Prefs.showTemp = true; Prefs.showBatteryPct = false
-                                        Prefs.showWatt = true; Prefs.showNet = false
+                                        Prefs.showWatt = true; Prefs.showNet = false; Prefs.showPing = false
                                         pushOverlayUpdate()
                                     }
                                     PillChip("Full Telemetry", false, VioletHyper, modifier = Modifier.weight(1f)) {
                                         sFps = true; sFrameTime = true; sCpu = true; sClock = true
-                                        sGpu = true; sRam = true; sTemp = true; sBatt = true; sWatt = true; sNet = true
+                                        sGpu = true; sRam = true; sTemp = true; sBatt = true; sWatt = true; sNet = true; sPing = true
                                         Prefs.showFps = true; Prefs.showFrameTime = true; Prefs.showCpu = true; Prefs.showClock = true
                                         Prefs.showGpu = true; Prefs.showRam = true; Prefs.showTemp = true; Prefs.showBatteryPct = true
-                                        Prefs.showWatt = true; Prefs.showNet = true
+                                        Prefs.showWatt = true; Prefs.showNet = true; Prefs.showPing = true
                                         pushOverlayUpdate()
                                     }
                                 }
