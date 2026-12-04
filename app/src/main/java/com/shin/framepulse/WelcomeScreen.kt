@@ -18,6 +18,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -28,8 +29,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,9 +51,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -203,8 +206,9 @@ fun WelcomeOnboardingScreen(
         }
     }
 
+    val theme = LocalAppTheme.current
     val infiniteTransition = rememberInfiniteTransition(label = "welcome_pulse")
-    val pulseScale by infiniteTransition.animateFloat(
+    val pulseScaleState = infiniteTransition.animateFloat(
         initialValue = 0.94f,
         targetValue = 1.06f,
         animationSpec = infiniteRepeatable(
@@ -221,10 +225,12 @@ fun WelcomeOnboardingScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF070B14), Color(0xFF0D1526), Color(0xFF070B14))
+                    colors = listOf(theme.bgDark, theme.cardBg, theme.bgDark)
                 )
             )
-            .padding(horizontal = 24.dp, vertical = 32.dp)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 20.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -236,19 +242,23 @@ fun WelcomeOnboardingScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "FRAMEPULSE",
-                    color = Color(0xFF94A3B8),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FramePulseLogoMark(accent = currentPage.accent, modifier = Modifier.size(28.dp))
+                    Text(
+                        text = "FRAMEPULSE",
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.sp
+                    )
+                }
                 if (pageIndex < pages.lastIndex) {
                     TextButton(onClick = { pageIndex = pages.lastIndex }) {
                         Text(
                             text = if (isId) "Lewati" else "Skip",
-                            color = Color(0xFF94A3B8),
-                            fontSize = 13.sp
+                            color = TextSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 } else {
@@ -278,8 +288,13 @@ fun WelcomeOnboardingScreen(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(96.dp)
-                            .scale(pulseScale)
+                            .size(92.dp)
+                            .graphicsLayer {
+                                // Deferred to RenderThread — zero recomposition per frame!
+                                val s = pulseScaleState.value
+                                scaleX = s
+                                scaleY = s
+                            }
                             .clip(CircleShape)
                             .background(p.accent.copy(alpha = 0.14f))
                             .border(1.5.dp, p.accent.copy(alpha = 0.55f), CircleShape)
@@ -287,39 +302,39 @@ fun WelcomeOnboardingScreen(
                         Text(
                             text = p.badge,
                             color = p.accent,
-                            fontSize = 28.sp,
+                            fontSize = 27.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
                     Text(
                         text = p.title,
-                        color = Color.White,
-                        fontSize = 24.sp,
+                        color = TextPrimary,
+                        fontSize = 23.sp,
                         fontWeight = FontWeight.ExtraBold,
                         textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
                         text = p.subtitle,
-                        color = Color(0xFF94A3B8),
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
+                        color = TextSecondary,
+                        fontSize = 13.5.sp,
+                        lineHeight = 19.sp,
                         textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF111C33).copy(alpha = 0.85f))
-                            .border(1.dp, p.accent.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
+                            .background(theme.cardBg.copy(alpha = 0.92f))
+                            .border(1.dp, p.accent.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -337,7 +352,7 @@ fun WelcomeOnboardingScreen(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
                                     text = item,
-                                    color = Color(0xFFE2E8F0),
+                                    color = TextPrimary,
                                     fontSize = 13.sp,
                                     lineHeight = 18.sp
                                 )
@@ -346,13 +361,13 @@ fun WelcomeOnboardingScreen(
                     }
 
                     if (idx == pages.lastIndex) {
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFFF59E0B).copy(alpha = 0.12f))
-                                .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                                .background(AmberVolt.copy(alpha = 0.10f))
+                                .border(1.dp, AmberVolt.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
                                 .padding(12.dp)
                         ) {
                             Text(
@@ -362,8 +377,8 @@ fun WelcomeOnboardingScreen(
                                     "Note: All HUD telemetry, themes, & Shizuku tools work 100% free offline without login. Linking Google is only optional for the Global Leaderboard."
                                 },
                                 color = Color(0xFFFCD34D),
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.5.sp
                             )
                         }
                     }
@@ -390,12 +405,12 @@ fun WelcomeOnboardingScreen(
                                 .height(8.dp)
                                 .width(dotWidth)
                                 .clip(CircleShape)
-                                .background(if (active) p.accent else Color(0xFF334155))
+                                .background(if (active) p.accent else theme.borderSubtle)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 if (pageIndex < pages.lastIndex) {
                     Row(
@@ -408,9 +423,10 @@ fun WelcomeOnboardingScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(50.dp),
-                                shape = RoundedCornerShape(14.dp)
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, theme.borderSubtle)
                             ) {
-                                Text(if (isId) "Kembali" else "Back", color = Color(0xFFCBD5E1))
+                                Text(if (isId) "Kembali" else "Back", color = TextPrimary, fontWeight = FontWeight.SemiBold)
                             }
                         }
                         Button(
@@ -426,46 +442,51 @@ fun WelcomeOnboardingScreen(
                         ) {
                             Text(
                                 text = if (isId) "Lanjut" else "Next",
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.ExtraBold,
                                 fontSize = 15.sp
                             )
                         }
                     }
                 } else {
                     Button(
+                        onClick = { onFinish() },
+                        enabled = !isSigningIn,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = EmeraldNeon,
+                            contentColor = Color.Black
+                        )
+                    ) {
+                        Text(
+                            text = if (isId) "Mulai Pakai FramePulse" else "Start Using FramePulse",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.5.sp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(9.dp))
+
+                    OutlinedButton(
                         onClick = { launchGoogleLogin() },
                         enabled = !isSigningIn,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
+                            .height(48.dp),
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF3B82F6),
-                            contentColor = Color.White
-                        )
+                        border = BorderStroke(1.dp, Color(0xFF60A5FA).copy(alpha = 0.45f))
                     ) {
                         Text(
                             text = if (isSigningIn) {
                                 if (isId) "Menghubungkan Akun Google..." else "Connecting Google Account..."
                             } else {
-                                if (isId) "Hubungkan Akun Google (Direkomendasikan)" else "Link Google Account (Recommended)"
+                                if (isId) "Hubungkan Akun Google (Opsional)" else "Link Google Account (Optional)"
                             },
+                            color = Color(0xFF60A5FA),
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    TextButton(
-                        onClick = { onFinish() },
-                        enabled = !isSigningIn,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = if (isId) "Lanjut Tanpa Akun Google" else "Continue Without Account",
-                            color = Color(0xFF94A3B8),
-                            fontSize = 12.sp
+                            fontSize = 13.sp
                         )
                     }
                 }

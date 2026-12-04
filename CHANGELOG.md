@@ -10,6 +10,11 @@
 - **Isolasi Manual Network Stabilizer:** Mematikan HUD atau mengakhiri sesi game kini tidak lagi mematikan *Network Stabilizer* yang dinyalakan manual oleh pengguna di tab Games.
 - **Perbaikan Teks Preset (`Scale disablex` → `Resolusi Native`) & Validasi Paket Game:** Memperbaiki format status preset di [`GameBooster`](app/src/main/java/com/shin/framepulse/GameBooster.kt), memperbarui deskripsi [`GamePresetDialog`](app/src/main/java/com/shin/framepulse/GamePresetDialog.kt), menyinkronkan preview HUD 1:1 (Ping & 1% Low), menambahkan game manual ke deteksi *Auto-Show HUD*, serta membersihkan seluruh *Android Lint error* dan *Kotlin compiler warnings*.
 
+### Changed (UI/UX & 90Hz Compose Performance Audit)
+- **Zero-Recomposition 90Hz Animations (`UiComponents`, `WelcomeScreen`):** Memindahkan pembacaan animasi `infiniteTransition` & `animateFloatAsState` ke fase *Draw/GPU* (`Modifier.graphicsLayer` & `Canvas` `SmoothMetricBar`) serta `updateTransition` terpadu di `PillChip`, memangkas beban rekomposisi & *layout pass* dari puluhan kali/detik menjadi **0/detik** di perangkat mid-range.
+- **Unifikasi Penuh 7 Tema (`LocalAppTheme`) & Edge-to-Edge Safe Areas:** Seluruh dialog (`ThemePickerDialog`, `GamePresetDialog`, `LeaderboardDialog`, `AboutAppDialog`, `WhatsNewUpdateDialog`, `ProSupporterDialog`), `FirstLaunchLanguageScreen`, `WelcomeOnboardingScreen`, dan `CrashActivity` kini 100% mengikuti token tema aktif dan aman dari *camera cutout* / *gesture bar*.
+- **Stateful Preset Chips, 48dp Accessible Rows & `@Immutable` Stability:** Chip posisi layar HUD & preset sensor kini menampilkan status aktif secara *real-time*, seluruh baris switch memakai `heightIn(min = 48.dp)` + `Role.Switch`, daftar game memiliki *loading state* bebas loncatan layout + tombol hapus 36dp, serta seluruh model UI ditandai `@Immutable`.
+
 ## [1.3.0] - 2026-12-02
 
 ### Added

@@ -1,6 +1,6 @@
 package com.shin.framepulse
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -10,6 +10,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,11 +40,11 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.composed
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -54,11 +56,13 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -278,7 +282,8 @@ fun SectionTitle(
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 0.65.sp,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         if (badge != null) {
@@ -297,7 +302,8 @@ fun SectionTitle(
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
                     style = TextStyle(fontFeatureSettings = "tnum"),
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -306,10 +312,10 @@ fun SectionTitle(
 
 @Composable
 fun StatusDotPill(label: String, color: Color, pulsing: Boolean = false) {
-    val dotAlpha = if (pulsing) {
+    val dotAlphaState = if (pulsing) {
         val infinite = rememberInfiniteTransition(label = "dot_pulse")
-        val a by infinite.animateFloat(
-            initialValue = 0.35f,
+        infinite.animateFloat(
+            initialValue = 0.32f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
                 animation = tween(950, easing = FastOutSlowInEasing),
@@ -317,9 +323,8 @@ fun StatusDotPill(label: String, color: Color, pulsing: Boolean = false) {
             ),
             label = "dot_alpha"
         )
-        a
     } else {
-        1f
+        null
     }
 
     Row(
@@ -333,8 +338,12 @@ fun StatusDotPill(label: String, color: Color, pulsing: Boolean = false) {
         Box(
             modifier = Modifier
                 .size(6.dp)
+                .graphicsLayer {
+                    // Deferred to GPU/RenderThread — zero recompositions per second at 90Hz!
+                    alpha = dotAlphaState?.value ?: 1f
+                }
                 .clip(CircleShape)
-                .background(color.copy(alpha = dotAlpha))
+                .background(color)
         )
         Spacer(Modifier.width(5.dp))
         Text(
@@ -343,7 +352,8 @@ fun StatusDotPill(label: String, color: Color, pulsing: Boolean = false) {
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -359,29 +369,46 @@ fun PillChip(
     onClick: () -> Unit
 ) {
     val theme = LocalAppTheme.current
-    val bg by animateColorAsState(
-        targetValue = if (selected) accent.copy(alpha = 0.18f) else theme.bgDark.copy(alpha = 0.72f),
-        animationSpec = tween(160, easing = FastOutSlowInEasing),
+    val transition = updateTransition(targetState = selected, label = "pill_chip")
+    val bgState = transition.animateColor(
+        transitionSpec = { tween(160, easing = FastOutSlowInEasing) },
         label = "chip_bg"
-    )
-    val border by animateColorAsState(
-        targetValue = if (selected) accent.copy(alpha = 0.85f) else theme.borderSubtle,
-        animationSpec = tween(160, easing = FastOutSlowInEasing),
+    ) { isSelected ->
+        if (isSelected) accent.copy(alpha = 0.18f) else theme.bgDark.copy(alpha = 0.72f)
+    }
+    val borderState = transition.animateColor(
+        transitionSpec = { tween(160, easing = FastOutSlowInEasing) },
         label = "chip_border"
-    )
-    val txtColor by animateColorAsState(
-        targetValue = if (selected) accent else TextSecondary,
-        animationSpec = tween(160, easing = FastOutSlowInEasing),
+    ) { isSelected ->
+        if (isSelected) accent.copy(alpha = 0.85f) else theme.borderSubtle
+    }
+    val txtColor by transition.animateColor(
+        transitionSpec = { tween(160, easing = FastOutSlowInEasing) },
         label = "chip_txt"
-    )
+    ) { isSelected ->
+        if (isSelected) accent else TextSecondary
+    }
+    val shape = RoundedCornerShape(11.dp)
 
     Row(
         modifier = modifier
+            .heightIn(min = 38.dp)
+            .clip(shape)
+            .drawBehind {
+                val r = 11.dp.toPx()
+                val cr = CornerRadius(r, r)
+                val sw = 1.dp.toPx()
+                drawRoundRect(color = bgState.value, cornerRadius = cr)
+                drawRoundRect(
+                    color = borderState.value,
+                    topLeft = Offset(sw * 0.5f, sw * 0.5f),
+                    size = Size((size.width - sw).coerceAtLeast(0f), (size.height - sw).coerceAtLeast(0f)),
+                    cornerRadius = cr,
+                    style = Stroke(width = sw)
+                )
+            }
             .tactileClickable(pressedScale = 0.96f, onClick = onClick)
-            .clip(RoundedCornerShape(11.dp))
-            .background(bg)
-            .border(1.dp, border, RoundedCornerShape(11.dp))
-            .padding(vertical = 9.5.dp, horizontal = 8.dp),
+            .padding(vertical = 8.dp, horizontal = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -399,7 +426,9 @@ fun PillChip(
             color = txtColor,
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -409,35 +438,45 @@ fun SmoothMetricBar(
     progress: Float,
     color: Color,
     modifier: Modifier = Modifier,
-    height: Dp = 5.dp
+    height: Dp = 5.5.dp
 ) {
     val theme = LocalAppTheme.current
-    val animatedProgress by animateFloatAsState(
+    val animatedProgressState = animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 220f
+            stiffness = 240f
         ),
         label = "metric_bar"
     )
-    Box(
+    // Pure Draw-phase rendering: zero Measure/Layout passes across all 11 live bars on Monitor tab!
+    Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .clip(CircleShape)
-            .background(theme.surfaceElevated)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(animatedProgress)
-                .fillMaxHeight()
-                .clip(CircleShape)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(color.copy(alpha = 0.78f), color)
-                    )
-                )
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        val r = CornerRadius(h * 0.5f, h * 0.5f)
+        drawRoundRect(
+            color = theme.surfaceElevated,
+            size = size,
+            cornerRadius = r
         )
+        val frac = animatedProgressState.value.coerceIn(0f, 1f)
+        val fillW = (w * frac).coerceIn(0f, w)
+        if (fillW > 1f) {
+            drawRoundRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(color.copy(alpha = 0.72f), color),
+                    startX = 0f,
+                    endX = fillW
+                ),
+                size = Size(fillW.coerceAtLeast(h.coerceAtMost(w)), h),
+                cornerRadius = r
+            )
+        }
     }
 }
 
@@ -461,6 +500,12 @@ fun ComposeSparkline(
             if (w <= 0f || h <= 0f) return@Canvas
 
             val padY = 6f
+            drawLine(
+                color = Color.White.copy(alpha = 0.06f),
+                start = Offset(0f, padY),
+                end = Offset(w, padY),
+                strokeWidth = 1.dp.toPx()
+            )
             val yRef = h - ((refFps / safeMax.toFloat()) * (h - padY * 2f)) - padY
             drawLine(
                 color = Color.White.copy(alpha = 0.14f),
@@ -541,6 +586,7 @@ fun ComposeSparkline(
                 color = TextMuted,
                 fontSize = 9.sp,
                 fontFamily = FontFamily.Monospace,
+                style = TextStyle(fontFeatureSettings = "tnum"),
                 modifier = Modifier.align(Alignment.TopEnd)
             )
             Text(
@@ -548,6 +594,7 @@ fun ComposeSparkline(
                 color = TextMuted,
                 fontSize = 9.sp,
                 fontFamily = FontFamily.Monospace,
+                style = TextStyle(fontFeatureSettings = "tnum"),
                 modifier = Modifier.align(Alignment.CenterStart)
             )
         }

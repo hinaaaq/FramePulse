@@ -1,5 +1,6 @@
 package com.shin.framepulse
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -38,10 +42,13 @@ import androidx.compose.ui.unit.sp
 fun FirstLaunchLanguageScreen(
     onSelectLanguage: (String) -> Unit
 ) {
+    val theme = LocalAppTheme.current
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF070B14))
+            .background(theme.bgDark)
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -49,19 +56,22 @@ fun FirstLaunchLanguageScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF0F172A))
-                .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(24.dp))
+                .background(theme.cardBg)
+                .border(1.dp, theme.borderSubtle, RoundedCornerShape(24.dp))
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            FramePulseLogoMark(accent = theme.accent, modifier = Modifier.size(48.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 text = "FRAMEPULSE",
-                color = CyberCyan,
-                fontSize = 13.sp,
+                color = theme.accent,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.ExtraBold,
-                fontFamily = FontFamily.Monospace
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.6.sp
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = "Choose Your Language",
                 color = TextPrimary,
@@ -84,7 +94,7 @@ fun FirstLaunchLanguageScreen(
                     .fillMaxWidth()
                     .height(48.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)
+                colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
             ) {
                 Text(
                     text = "English",
@@ -99,7 +109,8 @@ fun FirstLaunchLanguageScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, theme.borderSubtle)
             ) {
                 Text(
                     text = "Bahasa Indonesia",
@@ -178,8 +189,8 @@ fun WhatsNewUpdateDialog(
                     .fillMaxWidth()
                     .heightIn(max = 260.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF1E293B).copy(alpha = 0.7f))
-                    .border(1.dp, Color(0xFF334155), RoundedCornerShape(12.dp))
+                    .background(theme.surfaceElevated)
+                    .border(1.dp, theme.borderSubtle, RoundedCornerShape(12.dp))
                     .padding(12.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -187,7 +198,7 @@ fun WhatsNewUpdateDialog(
                 items.forEach { line ->
                     Text(
                         text = line,
-                        color = Color(0xFFE2E8F0),
+                        color = TextPrimary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp
                     )
@@ -198,7 +209,7 @@ fun WhatsNewUpdateDialog(
             Button(
                 onClick = onDismiss,
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = EmeraldNeon)
+                colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
             ) {
                 Text(
                     text = btnLabel,

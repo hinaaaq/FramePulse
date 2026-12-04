@@ -7,7 +7,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -21,16 +20,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 
+@Immutable
 data class DeviceCapabilities(
     val androidApiLevel: Int,
     val androidApiReady: Boolean,
@@ -141,7 +143,9 @@ fun CapabilityStatusCard(
                 lineHeight = 14.sp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onOpenSetup() }
+                    .clip(RoundedCornerShape(8.dp))
+                    .tactileClickable { onOpenSetup() }
+                    .padding(vertical = 4.dp)
             )
         }
     }
@@ -169,7 +173,10 @@ private fun CapabilityBadgeItem(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
                 modifier = Modifier
                     .size(6.dp)
@@ -182,7 +189,8 @@ private fun CapabilityBadgeItem(
                 color = if (active) TextPrimary else TextSecondary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         Text(

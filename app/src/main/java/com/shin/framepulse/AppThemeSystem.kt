@@ -4,7 +4,6 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -43,6 +43,7 @@ enum class AppFontId {
     CLASSIC_SERIF
 }
 
+@Immutable
 data class AppThemeSpec(
     val id: AppThemeId,
     val name: String,
@@ -79,6 +80,7 @@ data class AppThemeSpec(
 
 val LocalAppTheme = staticCompositionLocalOf { AppThemeManager.allThemes.first() }
 
+@Immutable
 data class AppFontSpec(
     val id: AppFontId,
     val name: String,
@@ -123,8 +125,8 @@ object AppThemeManager {
         AppThemeSpec(
             id = AppThemeId.STEAM_SLATE,
             name = "Steam Slate",
-            subtitleId = "Biru slate modern ala handheld • Gratis",
-            subtitleEn = "Modern handheld slate blue • Free",
+            subtitleId = "Biru slate ala handheld • Gratis",
+            subtitleEn = "Handheld slate blue • Free",
             bgDark = Color(0xFF0E141B),
             cardBg = Color(0xFF1B2838),
             accent = Color(0xFF66C0F4),
@@ -167,7 +169,7 @@ object AppThemeManager {
         AppThemeSpec(
             id = AppThemeId.SOLAR_GOLD,
             name = "Solar Gold",
-            subtitleId = "Emas elegan kontras tinggi • Gratis",
+            subtitleId = "Emas kontras tinggi • Gratis",
             subtitleEn = "High-contrast solar gold • Free",
             bgDark = Color(0xFF120F07),
             cardBg = Color(0xFF211B0D),
@@ -248,46 +250,56 @@ fun ThemePickerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Card(
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = currentTheme.bgDark)
+            colors = CardDefaults.cardColors(containerColor = currentTheme.cardBg)
         ) {
             Column(
                 modifier = Modifier
-                    .border(1.dp, currentTheme.accent.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
+                    .border(1.dp, currentTheme.accent.copy(alpha = 0.42f), RoundedCornerShape(20.dp))
                     .padding(16.dp)
             ) {
-                Text(
-                    if (isId) "Tampilan & Tipografi App" else "App Theme & Typography",
-                    color = Color.White,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 16.sp,
-                    fontFamily = selectedFont.fontFamily
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MiniVectorIcon("palette", currentTheme.accent, Modifier.size(18.dp))
+                    Text(
+                        if (isId) "Tampilan & Tipografi App" else "App Theme & Typography",
+                        color = TextPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.sp,
+                        fontFamily = selectedFont.fontFamily
+                    )
+                }
+                Spacer(Modifier.height(3.dp))
                 Text(
                     if (isId) "Semua tema warna & gaya huruf 100% gratis untuk semua pengguna."
                     else "All color themes & font families are 100% unlocked for free.",
-                    color = Color(0xFF94A3B8),
+                    color = TextSecondary,
                     fontSize = 11.sp,
+                    lineHeight = 15.sp,
                     fontFamily = selectedFont.fontFamily
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
 
                 Text(
                     if (isId) "GAYA FONT" else "FONT FAMILY",
                     color = currentTheme.accent,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp
+                    fontSize = 10.sp,
+                    letterSpacing = 0.6.sp
                 )
-                Spacer(Modifier.height(5.dp))
+                Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     AppThemeManager.allFonts.forEach { font ->
                         val active = font.id == selectedFont.id
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (active) currentTheme.accent else currentTheme.cardBg)
-                                .border(0.8.dp, if (active) currentTheme.accent else Color(0xFF334155), RoundedCornerShape(8.dp))
-                                .clickable {
+                                .heightIn(min = 38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) currentTheme.accent else currentTheme.surfaceElevated)
+                                .border(1.dp, if (active) currentTheme.accent else currentTheme.borderSubtle, RoundedCornerShape(10.dp))
+                                .tactileClickable(pressedScale = 0.96f) {
                                     selectedFont = font
                                     AppThemeManager.saveFont(context, font.id)
                                     onFontSelect(font)
@@ -297,26 +309,28 @@ fun ThemePickerDialog(
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
-                                .padding(vertical = 7.dp),
+                                .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 font.name,
-                                color = if (active) Color.Black else Color.White,
+                                color = if (active) Color.Black else TextPrimary,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
-                                fontFamily = font.fontFamily
+                                fontSize = 11.5.sp,
+                                fontFamily = font.fontFamily,
+                                maxLines = 1
                             )
                         }
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 Text(
                     if (isId) "TEMA WARNA GLOBAL" else "GLOBAL COLOR THEMES",
                     color = currentTheme.accent,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp
+                    fontSize = 10.sp,
+                    letterSpacing = 0.6.sp
                 )
                 Spacer(Modifier.height(6.dp))
 
@@ -324,19 +338,19 @@ fun ThemePickerDialog(
                     modifier = Modifier.heightIn(max = 310.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(visibleThemes) { theme ->
+                    items(items = visibleThemes, key = { it.id.name }) { theme ->
                         val selected = theme.id == currentTheme.id
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(13.dp))
                                 .background(theme.cardBg)
                                 .border(
-                                    width = if (selected) 1.5.dp else 0.8.dp,
-                                    color = if (selected) theme.accent else Color(0xFF334155),
-                                    shape = RoundedCornerShape(12.dp)
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) theme.accent else theme.borderSubtle,
+                                    shape = RoundedCornerShape(13.dp)
                                 )
-                                .clickable {
+                                .tactileClickable(pressedScale = 0.98f) {
                                     AppThemeManager.saveTheme(context, theme.id)
                                     onSelect(theme)
                                     Toast.makeText(
@@ -355,12 +369,20 @@ fun ThemePickerDialog(
                                     .background(Brush.linearGradient(listOf(theme.accent, theme.accentSecondary))),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(theme.iconGlyph, color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                                Text(theme.iconGlyph, color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp)
                             }
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(theme.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, fontFamily = selectedFont.fontFamily)
+                                    Text(
+                                        theme.name,
+                                        color = TextPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        fontFamily = selectedFont.fontFamily,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                     if (theme.isOwnerOnly) {
                                         Box(
                                             modifier = Modifier
@@ -372,17 +394,38 @@ fun ThemePickerDialog(
                                         }
                                     }
                                 }
-                                Text(theme.subtitle, color = Color(0xFFCBD5E1), fontSize = 10.5.sp, fontFamily = selectedFont.fontFamily)
+                                Text(
+                                    theme.subtitle,
+                                    color = TextSecondary,
+                                    fontSize = 10.5.sp,
+                                    fontFamily = selectedFont.fontFamily,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            if (selected) {
-                                Text(if (isId) "AKTIF" else "ACTIVE", color = theme.accent, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
+                            Spacer(Modifier.width(8.dp))
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    listOf(theme.bgDark, theme.accent, theme.accentSecondary).forEach { sw ->
+                                        Box(
+                                            modifier = Modifier
+                                                .size(9.dp)
+                                                .clip(CircleShape)
+                                                .background(sw)
+                                                .border(0.5.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                                        )
+                                    }
+                                }
+                                if (selected) {
+                                    Text(if (isId) "AKTIF" else "ACTIVE", color = theme.accent, fontWeight = FontWeight.ExtraBold, fontSize = 9.5.sp)
+                                }
                             }
                         }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (isId) "Tutup" else "Close", color = Color(0xFF94A3B8))
+                    Text(if (isId) "Tutup" else "Close", color = TextSecondary, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -411,7 +454,6 @@ fun ProHomeCommandHub(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .tactileClickable(onClick = onOpenPresets)
                     .clip(RoundedCornerShape(16.dp))
                     .background(theme.cardBg)
                     .background(
@@ -420,6 +462,7 @@ fun ProHomeCommandHub(
                         )
                     )
                     .border(1.dp, theme.accent.copy(alpha = 0.38f), RoundedCornerShape(16.dp))
+                    .tactileClickable(onClick = onOpenPresets)
                     .padding(13.dp)
             ) {
                 Row(
@@ -441,7 +484,8 @@ fun ProHomeCommandHub(
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 13.sp,
                         fontFamily = fontFamily,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Spacer(Modifier.height(6.dp))
@@ -450,14 +494,15 @@ fun ProHomeCommandHub(
                     color = TextSecondary,
                     fontSize = 10.5.sp,
                     lineHeight = 14.sp,
-                    fontFamily = fontFamily
+                    fontFamily = fontFamily,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .tactileClickable(onClick = onOpenLeaderboard)
                     .clip(RoundedCornerShape(16.dp))
                     .background(theme.cardBg)
                     .background(
@@ -466,6 +511,7 @@ fun ProHomeCommandHub(
                         )
                     )
                     .border(1.dp, theme.accentSecondary.copy(alpha = 0.38f), RoundedCornerShape(16.dp))
+                    .tactileClickable(onClick = onOpenLeaderboard)
                     .padding(13.dp)
             ) {
                 Row(
@@ -487,7 +533,8 @@ fun ProHomeCommandHub(
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 13.sp,
                         fontFamily = fontFamily,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Spacer(Modifier.height(6.dp))
@@ -496,7 +543,9 @@ fun ProHomeCommandHub(
                     color = TextSecondary,
                     fontSize = 10.5.sp,
                     lineHeight = 14.sp,
-                    fontFamily = fontFamily
+                    fontFamily = fontFamily,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -508,15 +557,20 @@ fun ProHomeCommandHub(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .tactileClickable(onClick = onOpenThemes)
+                    .heightIn(min = 42.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(theme.cardBg)
                     .border(1.dp, theme.borderSubtle, RoundedCornerShape(12.dp))
+                    .tactileClickable(onClick = onOpenThemes)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     MiniVectorIcon("palette", theme.accent, Modifier.size(15.dp))
                     Text(
                         "${if (isId) "Tema" else "Theme"}: ${theme.name}",
@@ -524,9 +578,11 @@ fun ProHomeCommandHub(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.5.sp,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         fontFamily = fontFamily
                     )
                 }
+                Spacer(Modifier.width(6.dp))
                 Box(
                     modifier = Modifier
                         .size(10.dp)
@@ -537,10 +593,11 @@ fun ProHomeCommandHub(
 
             Row(
                 modifier = Modifier
-                    .tactileClickable(onClick = onOpenAbout)
+                    .heightIn(min = 42.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(theme.cardBg)
                     .border(1.dp, theme.borderSubtle, RoundedCornerShape(12.dp))
+                    .tactileClickable(onClick = onOpenAbout)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -548,9 +605,10 @@ fun ProHomeCommandHub(
                 MiniVectorIcon("info", TextSecondary, Modifier.size(14.dp))
                 Text(
                     if (isId) "Info" else "About",
-                    color = Color(0xFFCBD5E1),
+                    color = TextPrimary,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 11.5.sp,
+                    maxLines = 1,
                     fontFamily = fontFamily
                 )
             }

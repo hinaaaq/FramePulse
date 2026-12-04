@@ -1,5 +1,8 @@
 package com.shin.framepulse
 
+import androidx.compose.runtime.Immutable
+
+@Immutable
 data class GamePreset(
     val id: String,
     val name: String,

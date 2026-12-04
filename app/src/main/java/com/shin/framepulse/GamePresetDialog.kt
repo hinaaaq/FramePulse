@@ -56,7 +56,7 @@ fun GamePresetDialog(
                     modifier = Modifier.heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(GameProfileEngine.presets) { preset ->
+                    items(items = GameProfileEngine.presets, key = { it.id }) { preset ->
                         Card(
                             shape = RoundedCornerShape(12.dp),
                             colors = CardDefaults.cardColors(containerColor = theme.surfaceElevated),
@@ -90,8 +90,8 @@ fun GamePresetDialog(
                                         },
                                         enabled = busyId == null,
                                         modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                                        shape = RoundedCornerShape(9.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
                                     ) {
                                         Text(
                                             if (busyId == preset.id) {
@@ -120,9 +120,10 @@ fun GamePresetDialog(
                                             }
                                         },
                                         enabled = busyId == null,
-                                        shape = RoundedCornerShape(8.dp)
+                                        shape = RoundedCornerShape(9.dp),
+                                        border = BorderStroke(1.dp, theme.borderSubtle)
                                     ) {
-                                        Text("Reset", color = Color(0xFFCBD5E1), fontSize = 11.5.sp)
+                                        Text("Reset", color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -131,7 +132,7 @@ fun GamePresetDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (isId) "Tutup" else "Close", color = Color(0xFF94A3B8))
+                    Text(if (isId) "Tutup" else "Close", color = TextSecondary, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

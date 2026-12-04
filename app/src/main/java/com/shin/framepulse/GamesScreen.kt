@@ -8,7 +8,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -331,66 +331,82 @@ private fun GamesTabContent(
             }
         }
 
-        if (!loading && games.isEmpty()) {
+        if (loading) {
+            CyberCard {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    StatusDotPill(
+                        label = if (isId) "Memindai game terpasang..." else "Scanning installed games...",
+                        color = accent,
+                        pulsing = true
+                    )
+                }
+            }
+        } else if (games.isEmpty()) {
             CyberCard {
                 Text(
-                    if (isId) "Belum ada game terdeteksi. Tambahkan manual di bawah."
-                    else "No games detected yet. Add one manually below.",
+                    if (isId) "Belum ada game terdeteksi. Tambahkan manual lewat tombol di bawah."
+                    else "No games detected yet. Add one manually using the button below.",
                     color = TextSecondary,
-                    fontSize = 12.sp
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
                 )
             }
         }
 
         games.forEach { game ->
-            GameCard(
-                game = game,
-                isId = isId,
-                accent = accent,
-                isActiveSession = sessionActive && sessionPkg == game.packageName,
-                launching = launchingPkg == game.packageName,
-                enabled = launchingPkg == null,
-                onOpenPresets = { showPresets = true },
-                onRemove = {
-                    GameLauncher.removeManualGame(game.packageName)
-                    reloadKey++
-                },
-                onLaunch = { mode ->
-                    scope.launch {
-                        launchingPkg = game.packageName
-                        onRequestNotif()
-                        val report = GameLauncher.prepareLaunch(context, game.packageName, mode)
-                        launchingPkg = null
-                        val intent = report.launchIntent
-                        if (intent == null) {
-                            toast("Game tidak bisa dibuka", "This game can't be launched")
-                            return@launch
-                        }
-                        sessionActive = Prefs.sessionActive
-                        sessionPkg = Prefs.sessionPackage
-                        val started = runCatching { context.startActivity(intent) }.isSuccess
-                        if (!started) {
-                            withContext(Dispatchers.IO) { GameLauncher.restoreAll() }
+            key(game.packageName) {
+                GameCard(
+                    game = game,
+                    isId = isId,
+                    accent = accent,
+                    isActiveSession = sessionActive && sessionPkg == game.packageName,
+                    launching = launchingPkg == game.packageName,
+                    enabled = launchingPkg == null,
+                    onOpenPresets = { showPresets = true },
+                    onRemove = {
+                        GameLauncher.removeManualGame(game.packageName)
+                        reloadKey++
+                    },
+                    onLaunch = { mode ->
+                        scope.launch {
+                            launchingPkg = game.packageName
+                            onRequestNotif()
+                            val report = GameLauncher.prepareLaunch(context, game.packageName, mode)
+                            launchingPkg = null
+                            val intent = report.launchIntent
+                            if (intent == null) {
+                                toast("Game tidak bisa dibuka", "This game can't be launched")
+                                return@launch
+                            }
                             sessionActive = Prefs.sessionActive
-                            toast("Gagal membuka game", "Failed to open the game")
-                        } else {
-                            val parts = buildList {
-                                if (report.shizukuApplied) add(if (isId) "Game Mode" else "Game Mode")
-                                if (report.lockedHz > 0) add("${report.lockedHz}Hz")
-                                if (report.network?.wifiLock == true) add("Wi-Fi Lock")
-                                if (report.network?.bgGuard == true) add("BG Guard")
-                                if (report.hudStarted) add("HUD")
+                            sessionPkg = Prefs.sessionPackage
+                            val started = runCatching { context.startActivity(intent) }.isSuccess
+                            if (!started) {
+                                withContext(Dispatchers.IO) { GameLauncher.restoreAll() }
+                                sessionActive = Prefs.sessionActive
+                                toast("Gagal membuka game", "Failed to open the game")
+                            } else {
+                                val parts = buildList {
+                                    if (report.shizukuApplied) add(if (isId) "Game Mode" else "Game Mode")
+                                    if (report.lockedHz > 0) add("${report.lockedHz}Hz")
+                                    if (report.network?.wifiLock == true) add("Wi-Fi Lock")
+                                    if (report.network?.bgGuard == true) add("BG Guard")
+                                    if (report.hudStarted) add("HUD")
+                                }
+                                val summary = parts.joinToString(" • ").ifBlank { if (isId) "tanpa tweak" else "no tweaks" }
+                                toast("Mainkan: $summary", "Launching: $summary")
+                                if (!report.hudStarted && !overlayGranted) {
+                                    toast("Izin overlay belum aktif — HUD tidak ditampilkan", "Overlay permission missing — HUD not shown")
+                                }
                             }
-                            val summary = parts.joinToString(" • ").ifBlank { if (isId) "tanpa tweak" else "no tweaks" }
-                            toast("Mainkan: $summary", "Launching: $summary")
-                            if (!report.hudStarted && !overlayGranted) {
-                                toast("Izin overlay belum aktif — HUD tidak ditampilkan", "Overlay permission missing — HUD not shown")
-                            }
+                            onSessionChanged()
                         }
-                        onSessionChanged()
                     }
-                }
-            )
+                )
+            }
         }
 
         OutlinedButton(
@@ -487,14 +503,20 @@ private fun GameCard(
                 }
             }
             if (game.isManual) {
-                Text(
-                    "✕",
-                    color = CrimsonAccent,
-                    fontSize = 15.sp,
+                Box(
                     modifier = Modifier
-                        .tactileClickable(onClick = onRemove)
-                        .padding(8.dp)
-                )
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .tactileClickable(onClick = onRemove),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "✕",
+                        color = CrimsonAccent,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
         Spacer(Modifier.height(11.dp))
@@ -593,6 +615,19 @@ private fun AddGameDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     placeholder = { Text(if (isId) "Cari aplikasi..." else "Search apps...", color = TextMuted, fontSize = 13.sp) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .tactileClickable { query = "" },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("✕", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
@@ -606,24 +641,39 @@ private fun AddGameDialog(
                 )
                 Spacer(Modifier.height(10.dp))
                 if (loading) {
-                    Text(if (isId) "Memuat..." else "Loading...", color = TextSecondary, fontSize = 12.sp)
+                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
+                        StatusDotPill(
+                            label = if (isId) "Memuat daftar aplikasi..." else "Loading installed apps...",
+                            color = theme.accent,
+                            pulsing = true
+                        )
+                    }
+                } else if (filtered.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            if (isId) "Aplikasi tidak ditemukan." else "No matching apps found.",
+                            color = TextSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
                 } else {
                     LazyColumn(
-                        modifier = Modifier.heightIn(max = 360.dp),
+                        modifier = Modifier.heightIn(max = 340.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         items(filtered, key = { it.packageName }) { app ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(theme.surfaceElevated)
+                                    .border(1.dp, theme.borderSubtle.copy(alpha = 0.6f), RoundedCornerShape(11.dp))
                                     .tactileClickable {
                                         GameLauncher.addManualGame(app.packageName)
                                         onAdded()
                                         onDismiss()
                                     }
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(theme.bgDark.copy(alpha = 0.45f))
-                                    .padding(8.dp),
+                                    .padding(9.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 app.icon?.let {
@@ -632,9 +682,9 @@ private fun AddGameDialog(
                                         contentDescription = app.label,
                                         modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
                                     )
+                                    Spacer(Modifier.width(10.dp))
                                 }
-                                Spacer(Modifier.width(10.dp))
-                                Column {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(app.label, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(app.packageName, color = TextSecondary, fontSize = 9.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }

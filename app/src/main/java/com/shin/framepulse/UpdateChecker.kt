@@ -189,6 +189,7 @@ fun UpdateAvailableBanner(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val theme = LocalAppTheme.current
     val isId = AppStrings.resolveLangCode() == "id"
     val metaParts = buildList {
         add("${info.currentVersion} → ${info.latestVersion}")
@@ -198,7 +199,7 @@ fun UpdateAvailableBanner(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF0F172A),
+        containerColor = theme.cardBg,
         shape = RoundedCornerShape(20.dp),
         title = {
             Column {
@@ -244,8 +245,8 @@ fun UpdateAvailableBanner(
                         .fillMaxWidth()
                         .heightIn(max = 210.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF1E293B).copy(alpha = 0.7f))
-                        .border(1.dp, Color(0xFF334155), RoundedCornerShape(12.dp))
+                        .background(theme.surfaceElevated)
+                        .border(1.dp, theme.borderSubtle, RoundedCornerShape(12.dp))
                         .padding(12.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
@@ -258,7 +259,7 @@ fun UpdateAvailableBanner(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = info.changelog,
-                        color = Color(0xFFE2E8F0),
+                        color = TextPrimary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp
                     )

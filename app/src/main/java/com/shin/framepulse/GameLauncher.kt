@@ -8,6 +8,7 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.provider.Settings
 import android.view.Display
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
@@ -18,6 +19,7 @@ import kotlin.math.roundToInt
 
 enum class GameLaunchMode { AUTO_BEST, MAX_PERFORMANCE, BALANCED }
 
+@Immutable
 data class InstalledGame(
     val packageName: String,
     val label: String,

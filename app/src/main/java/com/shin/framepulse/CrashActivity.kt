@@ -7,7 +7,9 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -31,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -46,6 +49,10 @@ class CrashActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
         super.onCreate(savedInstanceState)
         Prefs.init(this)
         val isId = AppStrings.resolveLangCode() == "id"
@@ -53,35 +60,40 @@ class CrashActivity : ComponentActivity() {
             if (isId) "Tidak ada detail error." else "No error details available."
         }
         val logText = intent.getStringExtra(EXTRA_LOG)?.takeIf { it.isNotBlank() } ?: fallback
+        val appTheme = runCatching {
+            AppThemeManager.loadTheme(this, SupportConfig.isOwnerEmail(Prefs.linkedGoogleEmail))
+        }.getOrDefault(AppThemeManager.allThemes.first())
 
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = CyberCyan,
-                    background = BgObsidian,
-                    surface = CardSurface
-                )
-            ) {
-                CrashScreen(
-                    logText = logText,
-                    isId = isId,
-                    onCopy = {
-                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("FramePulse Crash Log", logText))
-                        Toast.makeText(
-                            this,
-                            if (isId) "Log crash berhasil disalin" else "Crash log copied to clipboard",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    },
-                    onRestart = {
-                        val restartIntent = Intent(this, MainActivity::class.java).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            CompositionLocalProvider(LocalAppTheme provides appTheme) {
+                MaterialTheme(
+                    colorScheme = darkColorScheme(
+                        primary = appTheme.accent,
+                        background = appTheme.bgDark,
+                        surface = appTheme.cardBg
+                    )
+                ) {
+                    CrashScreen(
+                        logText = logText,
+                        isId = isId,
+                        onCopy = {
+                            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("FramePulse Crash Log", logText))
+                            Toast.makeText(
+                                this,
+                                if (isId) "Log crash berhasil disalin" else "Crash log copied to clipboard",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        onRestart = {
+                            val restartIntent = Intent(this, MainActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                            }
+                            startActivity(restartIntent)
+                            finish()
                         }
-                        startActivity(restartIntent)
-                        finish()
-                    }
-                )
+                    )
+                }
             }
         }
     }
@@ -94,10 +106,11 @@ private fun CrashScreen(
     onCopy: () -> Unit,
     onRestart: () -> Unit
 ) {
+    val theme = LocalAppTheme.current
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BgObsidian)
+            .background(theme.bgDark)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(16.dp)
@@ -125,7 +138,7 @@ private fun CrashScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF04070D))
+                .background(theme.cardBg)
                 .border(1.dp, CrimsonAccent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                 .padding(12.dp)
                 .verticalScroll(rememberScrollState())
@@ -147,17 +160,17 @@ private fun CrashScreen(
         ) {
             Button(
                 onClick = onCopy,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).height(48.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)
+                colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
             ) {
                 Text(if (isId) "SALIN LOG" else "COPY LOG", color = Color.Black, fontWeight = FontWeight.ExtraBold)
             }
             Button(
                 onClick = onRestart,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).height(48.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
+                colors = ButtonDefaults.buttonColors(containerColor = theme.surfaceElevated)
             ) {
                 Text(if (isId) "BUKA ULANG" else "RESTART APP", color = TextPrimary, fontWeight = FontWeight.Bold)
             }

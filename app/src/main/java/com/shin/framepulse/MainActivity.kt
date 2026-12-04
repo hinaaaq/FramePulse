@@ -43,12 +43,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -83,13 +85,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -105,6 +110,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
@@ -303,6 +309,10 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
         var showHudGraph by remember { mutableStateOf(Prefs.showHudGraph) }
         var snapToEdge by remember { mutableStateOf(Prefs.snapToEdge) }
 
+        val isLandscapeConfig = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+        var posFx by remember(isLandscapeConfig) { mutableFloatStateOf(Prefs.getPosFractionX(isLandscapeConfig)) }
+        var posFy by remember(isLandscapeConfig) { mutableFloatStateOf(Prefs.getPosFractionY(isLandscapeConfig)) }
+
         var sFps by remember { mutableStateOf(Prefs.showFps) }
         var sFrameTime by remember { mutableStateOf(Prefs.showFrameTime) }
         var sCpu by remember { mutableStateOf(Prefs.showCpu) }
@@ -331,6 +341,8 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
             graphMaxFps = Prefs.graphMaxFps
             showHudGraph = Prefs.showHudGraph
             snapToEdge = Prefs.snapToEdge
+            posFx = Prefs.getPosFractionX(isLandscapeConfig)
+            posFy = Prefs.getPosFractionY(isLandscapeConfig)
             sFps = Prefs.showFps
             sFrameTime = Prefs.showFrameTime
             sCpu = Prefs.showCpu
@@ -417,7 +429,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
             }
         }
 
-        LaunchedEffect(isAppForeground) {
+        LaunchedEffect(isAppForeground, isLandscapeConfig) {
             while (isAppForeground) {
                 val running = OverlayService.isRunning
                 if (running && localMonitor.isRunning()) localMonitor.stop()
@@ -444,6 +456,10 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                 fixedPerfLive = GameBooster.isFixedPerfActive
                 thermalCooldown = GameBooster.isThermalCooldown
                 if (Prefs.layoutMode != layoutMode) layoutMode = Prefs.layoutMode
+                val curFx = Prefs.getPosFractionX(isLandscapeConfig)
+                val curFy = Prefs.getPosFractionY(isLandscapeConfig)
+                if (abs(curFx - posFx) > 0.005f) posFx = curFx
+                if (abs(curFy - posFy) > 0.005f) posFy = curFy
                 if (GameBooster.lastBoostSummary.isNotBlank()) boostStatusText = GameBooster.lastBoostSummary
                 val latestPkg = Prefs.lastGamePackage
                 if (latestPkg.isNotBlank()) lastGamePkg = latestPkg
@@ -532,8 +548,8 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     }
                                     Box(
                                         modifier = Modifier
-                                            .tactileClickable { showProDialog = true }
                                             .clip(RoundedCornerShape(6.dp))
+                                            .tactileClickable { showProDialog = true }
                                             .background(badgeCol.copy(alpha = 0.16f))
                                             .border(1.dp, badgeCol.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
                                             .padding(horizontal = 6.dp, vertical = 1.5.dp)
@@ -641,7 +657,9 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         text = label,
                                         fontSize = 10.5.sp,
                                         fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
@@ -725,6 +743,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                             text = "${telemetry.fps}",
                                             color = heroFpsColor,
                                             fontSize = 52.sp,
+                                            letterSpacing = (-1.5).sp,
                                             fontWeight = FontWeight.Black,
                                             fontFamily = FontFamily.Monospace,
                                             style = TextStyle(fontFeatureSettings = "tnum")
@@ -793,7 +812,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 else -> activeAccent
                             }
                             CyberCard(
-                                borderColor = if (fixedPerfLive) EmeraldNeon.copy(alpha = 0.55f) else CardBorder,
+                                borderColor = if (fixedPerfLive) EmeraldNeon.copy(alpha = 0.55f) else activeAppTheme.borderSubtle,
                                 accentGlow = if (fixedPerfLive) EmeraldNeon else null
                             ) {
                                 SectionTitle(str.gameTurboEngine, turboBadge, turboBadgeColor, iconType = "bolt")
@@ -882,7 +901,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         },
                                         modifier = Modifier.weight(1f),
                                         shape = RoundedCornerShape(11.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = CardSurfaceHigh)
+                                        colors = ButtonDefaults.buttonColors(containerColor = activeAppTheme.surfaceElevated)
                                     ) {
                                         Text(
                                             text = if (isCompilingArt) str.optimizing else str.artCompile,
@@ -944,7 +963,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     }
                                 }
                                 Spacer(Modifier.height(8.dp))
-                                Button(
+                                OutlinedButton(
                                     onClick = {
                                         layoutMode = Prefs.LAYOUT_MINI
                                         hudStyle = Prefs.STYLE_MINIMAL
@@ -959,7 +978,10 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(11.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A1426))
+                                    border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.35f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = activeAppTheme.bgDark.copy(alpha = 0.65f)
+                                    )
                                 ) {
                                     Text(str.ultraLightPreset, color = activeAccent, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                 }
@@ -1012,7 +1034,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(11.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (isRecording) CrimsonAccent else CardSurfaceHigh
+                                        containerColor = if (isRecording) CrimsonAccent else activeAppTheme.surfaceElevated
                                     )
                                 ) {
                                     Text(
@@ -1153,7 +1175,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
 
                                 if (benchmarkHistory.size > 1) {
                                     Spacer(Modifier.height(12.dp))
-                                    HorizontalDivider(color = CardBorder)
+                                    HorizontalDivider(color = activeAppTheme.borderSubtle)
                                     Spacer(Modifier.height(8.dp))
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -1166,14 +1188,17 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                             color = CrimsonAccent,
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.clickable {
-                                                TelemetryHub.clearHistory()
-                                                benchmarkHistory = emptyList()
-                                                latestComparison = null
-                                                uiScope.launch(Dispatchers.IO) {
-                                                    runCatching { FramePulseV110Bridge(context).clearSessionHistory() }
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .clickable {
+                                                    TelemetryHub.clearHistory()
+                                                    benchmarkHistory = emptyList()
+                                                    latestComparison = null
+                                                    uiScope.launch(Dispatchers.IO) {
+                                                        runCatching { FramePulseV110Bridge(context).clearSessionHistory() }
+                                                    }
                                                 }
-                                            }
+                                                .padding(horizontal = 4.dp, vertical = 2.dp)
                                         )
                                     }
                                     Spacer(Modifier.height(6.dp))
@@ -1684,13 +1709,18 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                         }
 
                         item {
-                            val isLand = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                            fun isPosNear(tx: Float, ty: Float): Boolean =
+                                abs(posFx - tx) <= 0.06f && abs(posFy - ty) <= 0.06f
+
                             fun applyPreset(fx: Float, fy: Float) {
-                                Prefs.setPosFraction(isLand, fx, fy)
+                                posFx = fx
+                                posFy = fy
+                                Prefs.setPosFraction(isLandscapeConfig, fx, fy)
                                 pushOverlayUpdate()
                             }
+                            val posBadge = "${if (isLandscapeConfig) "LANDSCAPE" else "PORTRAIT"} • ${(posFx * 100).roundToInt()}%, ${(posFy * 100).roundToInt()}%"
                             CyberCard {
-                                SectionTitle(str.screenPosPreset, if (isLand) "LANDSCAPE" else "PORTRAIT", activeAccent)
+                                SectionTitle(str.screenPosPreset, posBadge, activeAccent)
                                 Text(
                                     if (isId) "Geser HUD ke titik mana pun di layar. Posisi Portrait & Landscape disimpan terpisah."
                                     else "Drag the HUD anywhere on screen. Portrait & Landscape positions are saved separately.",
@@ -1700,24 +1730,26 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    PillChip(str.posTopLeft, false, activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0f, 0f) }
-                                    PillChip(str.posTopCenter, false, activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0.5f, 0f) }
-                                    PillChip(str.posTopRight, false, activeAccent, modifier = Modifier.weight(1f)) { applyPreset(1f, 0f) }
+                                    PillChip(str.posTopLeft, isPosNear(0f, 0f), activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0f, 0f) }
+                                    PillChip(str.posTopCenter, isPosNear(0.5f, 0f), activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0.5f, 0f) }
+                                    PillChip(str.posTopRight, isPosNear(1f, 0f), activeAccent, modifier = Modifier.weight(1f)) { applyPreset(1f, 0f) }
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    PillChip(if (isId) "Tengah" else "Center", false, activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0.5f, 0.5f) }
+                                    PillChip(if (isId) "Tengah" else "Center", isPosNear(0.5f, 0.5f), activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0.5f, 0.5f) }
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    PillChip(str.posBotLeft, false, activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0f, 1f) }
-                                    PillChip(str.posBotCenter, false, activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0.5f, 1f) }
-                                    PillChip(str.posBotRight, false, activeAccent, modifier = Modifier.weight(1f)) { applyPreset(1f, 1f) }
+                                    PillChip(str.posBotLeft, isPosNear(0f, 1f), activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0f, 1f) }
+                                    PillChip(str.posBotCenter, isPosNear(0.5f, 1f), activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0.5f, 1f) }
+                                    PillChip(str.posBotRight, isPosNear(1f, 1f), activeAccent, modifier = Modifier.weight(1f)) { applyPreset(1f, 1f) }
                                 }
                                 Spacer(Modifier.height(10.dp))
                                 OutlinedButton(
                                     onClick = {
                                         Prefs.resetHudPosition()
+                                        posFx = Prefs.getPosFractionX(isLandscapeConfig)
+                                        posFy = Prefs.getPosFractionY(isLandscapeConfig)
                                         pushOverlayUpdate()
                                         Toast.makeText(
                                             context,
@@ -1741,10 +1773,13 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
 
                     2 -> {
                         item {
+                            val isEsportsPreset = sFps && !sFrameTime && !sCpu && !sClock && !sGpu && !sRam && sTemp && !sBatt && !sWatt && !sNet && sPing
+                            val isBenchmarkPreset = sFps && sFrameTime && sCpu && !sClock && sGpu && !sRam && sTemp && !sBatt && sWatt && !sNet && !sPing
+                            val isFullPreset = sFps && sFrameTime && sCpu && sClock && sGpu && sRam && sTemp && sBatt && sWatt && sNet && sPing
                             CyberCard {
                                 SectionTitle(str.sensorQuickPreset, "1-TAP", activeAccent)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    PillChip("Esports", false, EmeraldNeon, modifier = Modifier.weight(1f)) {
+                                    PillChip("Esports", isEsportsPreset, EmeraldNeon, modifier = Modifier.weight(1f)) {
                                         sFps = true; sFrameTime = false; sCpu = false; sClock = false
                                         sGpu = false; sRam = false; sTemp = true; sBatt = false; sWatt = false; sNet = false; sPing = true
                                         Prefs.showFps = true; Prefs.showFrameTime = false; Prefs.showCpu = false; Prefs.showClock = false
@@ -1752,7 +1787,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         Prefs.showWatt = false; Prefs.showNet = false; Prefs.showPing = true
                                         pushOverlayUpdate()
                                     }
-                                    PillChip("Benchmark", false, activeAccent, modifier = Modifier.weight(1f)) {
+                                    PillChip("Benchmark", isBenchmarkPreset, activeAccent, modifier = Modifier.weight(1f)) {
                                         sFps = true; sFrameTime = true; sCpu = true; sClock = false
                                         sGpu = true; sRam = false; sTemp = true; sBatt = false; sWatt = true; sNet = false; sPing = false
                                         Prefs.showFps = true; Prefs.showFrameTime = true; Prefs.showCpu = true; Prefs.showClock = false
@@ -1760,7 +1795,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         Prefs.showWatt = true; Prefs.showNet = false; Prefs.showPing = false
                                         pushOverlayUpdate()
                                     }
-                                    PillChip("Full Telemetry", false, VioletHyper, modifier = Modifier.weight(1f)) {
+                                    PillChip("Full Telemetry", isFullPreset, VioletHyper, modifier = Modifier.weight(1f)) {
                                         sFps = true; sFrameTime = true; sCpu = true; sClock = true
                                         sGpu = true; sRam = true; sTemp = true; sBatt = true; sWatt = true; sNet = true; sPing = true
                                         Prefs.showFps = true; Prefs.showFrameTime = true; Prefs.showCpu = true; Prefs.showClock = true
@@ -1884,7 +1919,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(11.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = CardSurfaceHigh)
+                                    colors = ButtonDefaults.buttonColors(containerColor = activeAppTheme.surfaceElevated)
                                 ) {
                                     Text(if (overlayGranted) str.setupOverlayActive else str.setupOverlayOpen, color = TextPrimary, fontWeight = FontWeight.Bold)
                                 }
@@ -1922,9 +1957,15 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(11.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0369A1))
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (shizukuConnected) activeAppTheme.surfaceElevated else activeAppTheme.accent
+                                    )
                                 ) {
-                                    Text(if (shizukuConnected) str.setupShizukuConnected else str.setupShizukuConnect, color = TextPrimary, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = if (shizukuConnected) str.setupShizukuConnected else str.setupShizukuConnect,
+                                        color = if (shizukuConnected) EmeraldNeon else Color.Black,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
                                 }
                             }
                         }
@@ -2020,6 +2061,8 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     OutlinedButton(
                                         onClick = {
                                             Prefs.resetHudPosition()
+                                            posFx = Prefs.getPosFractionX(isLandscapeConfig)
+                                            posFy = Prefs.getPosFractionY(isLandscapeConfig)
                                             pushOverlayUpdate()
                                             Toast.makeText(
                                                 context,
@@ -2311,7 +2354,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(11.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = CardSurfaceHigh)
+                                    colors = ButtonDefaults.buttonColors(containerColor = activeAppTheme.surfaceElevated)
                                 ) {
                                     Text(str.copySfDebug, color = TextPrimary, fontSize = 12.sp)
                                 }
@@ -2333,7 +2376,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                             },
                                             modifier = Modifier.weight(1f),
                                             shape = RoundedCornerShape(10.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = CyberCyan)
+                                            colors = ButtonDefaults.buttonColors(containerColor = activeAccent)
                                         ) {
                                             Text(str.copyLog, color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         }
@@ -2344,7 +2387,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                             },
                                             modifier = Modifier.weight(1f),
                                             shape = RoundedCornerShape(10.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = CardSurfaceHigh)
+                                            colors = ButtonDefaults.buttonColors(containerColor = activeAppTheme.surfaceElevated)
                                         ) {
                                             Text(str.clearLog, color = TextPrimary, fontSize = 12.sp)
                                         }
@@ -2362,6 +2405,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
                                     .clickable {
                                         hapticView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                                         showWhatsNew = true
@@ -2388,6 +2432,7 @@ fun ProSupporterDialog(
     onOwnerChanged: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    val theme = LocalAppTheme.current
     val isIndonesian = AppStrings.resolveLangCode() == "id"
 
     var linkedEmail by remember { mutableStateOf(Prefs.linkedGoogleEmail) }
@@ -2456,7 +2501,7 @@ fun ProSupporterDialog(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
-            color = CardSurface,
+            color = theme.cardBg,
             border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
         ) {
             Column(
@@ -2489,7 +2534,7 @@ fun ProSupporterDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF070C17))
+                        .background(theme.bgDark.copy(alpha = 0.82f))
                         .border(1.dp, EmeraldNeon.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
                         .padding(11.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -2524,10 +2569,10 @@ fun ProSupporterDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF070C17))
+                        .background(theme.bgDark.copy(alpha = 0.82f))
                         .border(
                             1.dp,
-                            if (linkedEmail.isNotBlank()) EmeraldNeon.copy(alpha = 0.45f) else CyberCyan.copy(alpha = 0.35f),
+                            if (linkedEmail.isNotBlank()) EmeraldNeon.copy(alpha = 0.45f) else accent.copy(alpha = 0.35f),
                             RoundedCornerShape(12.dp)
                         )
                         .padding(10.dp)
@@ -2538,10 +2583,11 @@ fun ProSupporterDialog(
                             Spacer(Modifier.height(8.dp))
                             OutlinedButton(
                                 onClick = { launchGooglePicker() },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp)
+                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
                             ) {
-                                Text(str.proConnectGoogle, color = CyberCyan, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                                Text(str.proConnectGoogle, color = accent, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                             }
                         }
                     } else {
@@ -2558,14 +2604,15 @@ fun ProSupporterDialog(
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = FontFamily.Monospace,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Spacer(Modifier.width(8.dp))
                             PillChip(
                                 label = str.proSwitchGoogle,
                                 selected = false,
-                                accent = CyberCyan,
+                                accent = accent,
                                 onClick = { launchGooglePicker() }
                             )
                         }
@@ -2574,39 +2621,59 @@ fun ProSupporterDialog(
 
                 Spacer(Modifier.height(9.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(
+                    OutlinedButton(
                         onClick = { showPresetDialog = true },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).height(40.dp),
                         shape = RoundedCornerShape(11.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                        border = BorderStroke(1.dp, theme.borderSubtle),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = theme.surfaceElevated)
                     ) {
                         Text(
                             if (isIndonesian) "Preset Game" else "Game Presets",
                             color = EmeraldNeon,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp
+                            fontSize = 10.5.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Button(
+                    OutlinedButton(
                         onClick = { showLeaderboardDialog = true },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).height(40.dp),
                         shape = RoundedCornerShape(11.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                        border = BorderStroke(1.dp, theme.borderSubtle),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = theme.surfaceElevated)
                     ) {
                         Text(
                             "Leaderboard",
-                            color = Color(0xFFFACC15),
+                            color = AmberVolt,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp
+                            fontSize = 10.5.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Button(
+                    OutlinedButton(
                         onClick = { showAboutDialog = true },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).height(40.dp),
                         shape = RoundedCornerShape(11.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                        border = BorderStroke(1.dp, theme.borderSubtle),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = theme.surfaceElevated)
                     ) {
-                        Text("About", color = CyberCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text(
+                            "About",
+                            color = accent,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.5.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
@@ -2634,9 +2701,9 @@ fun ProSupporterDialog(
                 Spacer(Modifier.height(10.dp))
                 Button(
                     onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape = RoundedCornerShape(11.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CardSurfaceHigh)
+                    colors = ButtonDefaults.buttonColors(containerColor = theme.surfaceElevated)
                 ) {
                     Text(str.proCloseBtn, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                 }
@@ -2680,8 +2747,14 @@ fun ToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 4.dp),
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
+            .padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -2694,7 +2767,7 @@ fun ToggleRow(
         Spacer(Modifier.width(8.dp))
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.Black,
                 checkedTrackColor = accent,
@@ -2719,14 +2792,27 @@ fun SensorToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 5.dp),
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
+            .padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(label, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = label,
+                    color = TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Spacer(Modifier.height(2.dp))
             Box(
@@ -2741,13 +2827,16 @@ fun SensorToggleRow(
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
-                    style = TextStyle(fontFeatureSettings = "tnum")
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
+        Spacer(Modifier.width(8.dp))
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.Black,
                 checkedTrackColor = accent,

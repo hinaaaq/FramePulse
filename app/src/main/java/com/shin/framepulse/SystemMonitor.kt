@@ -27,9 +27,11 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import androidx.compose.runtime.Immutable
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+@Immutable
 data class CoreInfo(
     val coreIndex: Int,
     val curMhz: Int,
@@ -38,6 +40,7 @@ data class CoreInfo(
     val isBigCore: Boolean
 )
 
+@Immutable
 data class TelemetryData(
     val fps: Int = 0,
     val onePercentLowFps: Int = 0,
@@ -64,6 +67,7 @@ data class TelemetryData(
     val cores: List<CoreInfo> = emptyList()
 )
 
+@Immutable
 data class BenchmarkSummary(
     val timestamp: String,
     val durationSec: Int,

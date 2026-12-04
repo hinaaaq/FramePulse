@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -47,6 +49,7 @@ import kotlin.math.roundToInt
 
 private const val MIN_BENCHMARK_SECONDS = 15
 
+@Immutable
 data class LeaderboardEntry(
     val nickname: String,
     val device: String,
@@ -325,6 +328,7 @@ fun saveFlexCardToGallery(
 fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val theme = LocalAppTheme.current
     val isId = AppStrings.resolveLangCode() == "id"
     var entries by remember { mutableStateOf<List<LeaderboardEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -352,20 +356,30 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A))
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = theme.cardBg),
+            border = BorderStroke(1.dp, theme.borderSubtle)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Leaderboard & Flex Card", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                    MiniVectorIcon("trophy", theme.accent, Modifier.size(18.dp))
+                    Text(
+                        "Leaderboard",
+                        color = TextPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFF10B981).copy(alpha = 0.2f))
-                            .border(1.dp, Color(0xFF10B981).copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                            .background(EmeraldNeon.copy(alpha = 0.16f))
+                            .border(1.dp, EmeraldNeon.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
-                        Text("VERIFIED", color = Color(0xFF34D399), fontWeight = FontWeight.ExtraBold, fontSize = 9.sp)
+                        Text("VERIFIED", color = EmeraldNeon, fontWeight = FontWeight.ExtraBold, fontSize = 9.sp)
                     }
                     if (isOwner) {
                         Box(
@@ -378,11 +392,13 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                         }
                     }
                 }
+                Spacer(Modifier.height(3.dp))
                 Text(
                     if (isId) "Anti-Cheat aktif: FPS & suhu dikunci otomatis dari hasil Benchmark Recorder."
                     else "Anti-Cheat active: FPS & thermals are locked directly from Benchmark Recorder sessions.",
-                    color = Color(0xFF94A3B8),
-                    fontSize = 11.sp
+                    color = TextSecondary,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp
                 )
                 Spacer(Modifier.height(10.dp))
 
@@ -391,6 +407,18 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                     onValueChange = { if (it.length <= 18) nickname = it },
                     label = { Text("Nickname", fontSize = 11.sp) },
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        focusedBorderColor = theme.accent,
+                        unfocusedBorderColor = theme.borderSubtle,
+                        focusedLabelColor = theme.accent,
+                        unfocusedLabelColor = TextSecondary,
+                        cursorColor = theme.accent,
+                        focusedContainerColor = theme.bgDark.copy(alpha = 0.55f),
+                        unfocusedContainerColor = theme.bgDark.copy(alpha = 0.35f)
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
@@ -400,14 +428,14 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF1E1B2E))
-                            .border(1.dp, Color(0xFFFBBF24).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .background(AmberVolt.copy(alpha = 0.08f))
+                            .border(1.dp, AmberVolt.copy(alpha = 0.38f), RoundedCornerShape(12.dp))
                             .padding(12.dp)
                     ) {
                         Column {
                             Text(
                                 if (isId) "Belum ada rekaman Benchmark valid" else "No valid Benchmark recording yet",
-                                color = Color(0xFFFBBF24),
+                                color = AmberVolt,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp
                             )
@@ -418,7 +446,7 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                                 } else {
                                     "Record a game session of at least ${MIN_BENCHMARK_SECONDS}s using the Benchmark Recorder in the Monitor tab."
                                 },
-                                color = Color(0xFFCBD5E1),
+                                color = TextSecondary,
                                 fontSize = 11.sp,
                                 lineHeight = 15.sp
                             )
@@ -429,8 +457,8 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF0A1424))
-                            .border(1.dp, Color(0xFF10B981).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .background(theme.bgDark.copy(alpha = 0.72f))
+                            .border(1.dp, EmeraldNeon.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
                             .padding(10.dp)
                     ) {
                         Row(
@@ -440,7 +468,7 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                         ) {
                             Text(
                                 "LOCKED BENCHMARK • ${activeBenchmark.timestamp}",
-                                color = Color(0xFF34D399),
+                                color = EmeraldNeon,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace
@@ -453,7 +481,7 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                                 ) {
                                     Text(
                                         "${if (isId) "Sesi" else "Run"} ${selectedSessionIdx + 1}/${validSessions.size} ↻",
-                                        color = Color(0xFF38BDF8),
+                                        color = theme.accent,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -468,25 +496,25 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                             MetricStatBox(
                                 "AVG FPS",
                                 String.format(Locale.US, "%.1f", activeBenchmark.avgFps),
-                                Color(0xFF34D399),
+                                EmeraldNeon,
                                 Modifier.weight(1f)
                             )
                             MetricStatBox(
                                 "1% LOW",
                                 "${activeBenchmark.onePercentLowFps}",
-                                Color(0xFFFBBF24),
+                                AmberVolt,
                                 Modifier.weight(1f)
                             )
                             MetricStatBox(
                                 "PEAK °C",
                                 String.format(Locale.US, "%.1f°", activeBenchmark.peakTempC),
-                                Color(0xFF38BDF8),
+                                CyberCyan,
                                 Modifier.weight(1f)
                             )
                             MetricStatBox(
                                 "SRC",
                                 "${activeBenchmark.durationSec}s ${activeBenchmark.sourceLabel}",
-                                Color(0xFFC084FC),
+                                PurpleGpu,
                                 Modifier.weight(1f)
                             )
                         }
@@ -495,16 +523,23 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
 
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(
+                    OutlinedButton(
                         onClick = {
                             val idx = (games.indexOf(selectedGame) + 1) % games.size
                             selectedGame = games[idx]
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).height(42.dp),
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
+                        border = BorderStroke(1.dp, theme.borderSubtle)
                     ) {
-                        Text("Game: $selectedGame", color = Color(0xFF38BDF8), fontSize = 11.sp, maxLines = 1)
+                        Text(
+                            "Game: $selectedGame",
+                            color = theme.accent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     Button(
                         enabled = activeBenchmark != null && !submitting,
@@ -532,14 +567,15 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                                 submitting = false
                             }
                         },
+                        modifier = Modifier.height(42.dp),
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldNeon)
                     ) {
                         Text(
                             if (submitting) "..." else if (isId) "Kirim Skor" else "Submit Score",
                             color = Color.Black,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 11.5.sp
                         )
                     }
                 }
@@ -581,10 +617,10 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                             ).show()
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isOwner) Color(0xFFD97706) else Color(0xFF0EA5E9)
+                        containerColor = if (isOwner) AmberVolt else theme.accent
                     )
                 ) {
                     Text(
@@ -592,29 +628,30 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                             isOwner -> if (isId) "Simpan Flex Card (FOUNDER GOLD)" else "Save Flex Card (FOUNDER GOLD)"
                             else -> if (isId) "Simpan Flex Card ke Galeri (PNG)" else "Save Flex Card to Gallery (PNG)"
                         },
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
+                        color = Color.Black,
+                        fontWeight = FontWeight.ExtraBold,
                         fontSize = 11.5.sp
                     )
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     if (isId) "TOP RANKING GLOBAL" else "GLOBAL TOP RANKINGS",
-                    color = Color(0xFF34D399),
+                    color = theme.accent,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp
+                    fontSize = 10.5.sp,
+                    letterSpacing = 0.5.sp
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
 
                 if (loading) {
-                    Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Color(0xFF34D399))
+                    Box(modifier = Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = theme.accent, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
                     }
                 } else if (entries.isEmpty()) {
                     Text(
                         if (isId) "Belum ada skor. Jadilah Rank #1 pertama!" else "No scores yet. Claim Rank #1!",
-                        color = Color(0xFF94A3B8),
+                        color = TextSecondary,
                         fontSize = 11.5.sp
                     )
                 } else {
@@ -622,30 +659,60 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                         modifier = Modifier.heightIn(max = 200.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        itemsIndexed(entries) { idx, item ->
+                        itemsIndexed(
+                            items = entries,
+                            key = { idx, item -> "${item.nickname}_${item.game}_$idx" }
+                        ) { idx, item ->
                             val rankColor = when (idx) {
-                                0 -> Color(0xFFFACC15)
+                                0 -> AmberVolt
                                 1 -> Color(0xFFE2E8F0)
                                 2 -> Color(0xFFFB923C)
-                                else -> Color(0xFF94A3B8)
+                                else -> TextSecondary
                             }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (item.isOwner) Color(0xFF2B161B) else Color(0xFF1E293B))
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(if (item.isOwner) Color(0xFF2B161B) else theme.surfaceElevated)
                                     .border(
-                                        width = if (item.isOwner) 1.dp else 0.dp,
-                                        color = if (item.isOwner) Color(0xFFFACC15) else Color.Transparent,
-                                        shape = RoundedCornerShape(10.dp)
+                                        width = 1.dp,
+                                        color = when {
+                                            item.isOwner -> AmberVolt.copy(alpha = 0.7f)
+                                            idx == 0 -> AmberVolt.copy(alpha = 0.4f)
+                                            else -> theme.borderSubtle
+                                        },
+                                        shape = RoundedCornerShape(11.dp)
                                     )
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("#${idx + 1}", color = rankColor, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, modifier = Modifier.width(32.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .width(30.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (idx < 3) rankColor.copy(alpha = 0.14f) else Color.Transparent)
+                                        .padding(vertical = 2.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        "#${idx + 1}",
+                                        color = rankColor,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 11.5.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text(item.nickname, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text(
+                                            item.nickname,
+                                            color = TextPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                         if (item.isOwner) {
                                             Box(
                                                 modifier = Modifier
@@ -658,12 +725,30 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                                         }
                                     }
                                     val srcTag = if (item.source.isNotBlank()) " • ${item.source}" else ""
-                                    Text("${item.game} • ${item.device}$srcTag", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                                    Text(
+                                        "${item.game} • ${item.device}$srcTag",
+                                        color = TextSecondary,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
+                                Spacer(Modifier.width(6.dp))
                                 Column(horizontalAlignment = Alignment.End) {
                                     val lowTxt = if (item.onePctLow > 0) " (${item.onePctLow})" else ""
-                                    Text("${item.avgFps} FPS$lowTxt", color = Color(0xFF34D399), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    Text("${item.tempC}°C • ${item.score} pts", color = Color(0xFFCBD5E1), fontSize = 10.sp)
+                                    Text(
+                                        "${item.avgFps} FPS$lowTxt",
+                                        color = EmeraldNeon,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.5.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    Text(
+                                        "${item.tempC}°C • ${item.score} pts",
+                                        color = TextSecondary,
+                                        fontSize = 9.5.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
                                 }
                             }
                         }
@@ -671,7 +756,7 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                 }
                 Spacer(Modifier.height(6.dp))
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (isId) "Tutup" else "Close", color = Color(0xFF94A3B8))
+                    Text(if (isId) "Tutup" else "Close", color = TextSecondary, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -681,44 +766,37 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
 @Composable
 fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val theme = LocalAppTheme.current
     val isId = AppStrings.resolveLangCode() == "id"
     val appVer = remember {
         runCatching {
             @Suppress("DEPRECATION")
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.2.4"
-        }.getOrDefault("1.2.4")
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.3.1"
+        }.getOrDefault("1.3.1")
     }
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A))
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = theme.cardBg)
         ) {
             Column(
                 modifier = Modifier
                     .background(
                         Brush.verticalGradient(
-                            if (isOwner) listOf(Color(0xFF1F0E14), Color(0xFF0F172A))
-                            else listOf(Color(0xFF0F172A), Color(0xFF0B1F2A))
+                            if (isOwner) listOf(Color(0xFF1F0E14), theme.cardBg)
+                            else listOf(theme.accent.copy(alpha = 0.08f), theme.cardBg)
                         )
                     )
-                    .border(1.dp, if (isOwner) Color(0xFFFACC15) else Color(0xFF1E293B), RoundedCornerShape(18.dp))
+                    .border(1.dp, if (isOwner) AmberVolt.copy(alpha = 0.65f) else theme.borderSubtle, RoundedCornerShape(20.dp))
                     .padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isOwner) Brush.linearGradient(listOf(Color(0xFFDC2626), Color(0xFFFACC15)))
-                            else Brush.linearGradient(listOf(Color(0xFF10B981), Color(0xFF0EA5E9)))
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("FP", color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
-                }
+                FramePulseLogoMark(
+                    accent = if (isOwner) AmberVolt else theme.accent,
+                    modifier = Modifier.size(52.dp)
+                )
                 Spacer(Modifier.height(10.dp))
-                Text("FramePulse v$appVer", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                Text("FramePulse v$appVer", color = TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                 if (isOwner) {
                     Spacer(Modifier.height(4.dp))
                     Box(
@@ -730,7 +808,12 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
                         Text("VERIFIED OWNER / DEV PRIVILEGE", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
                     }
                 } else {
-                    Text("100% Free Shizuku Telemetry & Thermal Engine", color = Color(0xFF34D399), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "100% Free Shizuku Telemetry & Thermal Engine",
+                        color = theme.accent,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
                 Spacer(Modifier.height(12.dp))
 
@@ -738,13 +821,14 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF1E293B))
+                        .background(theme.surfaceElevated)
+                        .border(1.dp, theme.borderSubtle, RoundedCornerShape(12.dp))
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("Developer: Shin (hinaaaq)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})", color = Color(0xFFCBD5E1), fontSize = 11.sp)
-                    Text("Engine: SurfaceFlinger • Shizuku UID 2000 • 100% Free", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                    Text("Developer: Shin (hinaaaq)", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})", color = TextSecondary, fontSize = 11.sp)
+                    Text("Engine: SurfaceFlinger • Shizuku UID 2000 • 100% Free", color = TextSecondary, fontSize = 11.sp)
                 }
 
                 Spacer(Modifier.height(12.dp))
@@ -761,9 +845,9 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
                             ).show()
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape = RoundedCornerShape(11.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
+                    colors = ButtonDefaults.buttonColors(containerColor = AmberVolt)
                 ) {
                     Text(
                         if (isId) "Dukung Developer (Tako) ☕" else "Support Developer (Tako) ☕",
@@ -772,7 +856,7 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
                         fontSize = 12.sp
                     )
                 }
-                Spacer(Modifier.height(7.dp))
+                Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
                         runCatching {
@@ -786,19 +870,20 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
                             ).show()
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(11.dp)
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    border = BorderStroke(1.dp, theme.borderSubtle)
                 ) {
                     Text(
                         if (isId) "Buka Repository GitHub (hinaaaq/FramePulse)" else "Open GitHub Repository (hinaaaq/FramePulse)",
-                        color = Color(0xFF34D399),
+                        color = theme.accent,
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.5.sp
                     )
                 }
                 Spacer(Modifier.height(6.dp))
-                TextButton(onClick = onDismiss) {
-                    Text(if (isId) "Tutup" else "Close", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (isId) "Tutup" else "Close", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
