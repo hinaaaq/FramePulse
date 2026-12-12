@@ -1,7 +1,13 @@
 package com.shin.framepulse
 
 import androidx.compose.animation.animateColor
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -50,6 +56,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shadow
@@ -85,6 +92,9 @@ val TextPrimary = Color(0xFFF8FAFC)
 val TextSecondary = Color(0xFF94A3B8)
 val TextMuted = Color(0xFF64748B)
 
+/** Returns high-contrast foreground color (ink or white) for any accent/surface background. */
+fun contrastOn(bg: Color): Color = if (bg.luminance() > 0.36f) Color(0xFF060A12) else Color(0xFFF8FAFC)
+
 fun buildFramePulseTypography(baseFont: FontFamily = FontFamily.SansSerif): Typography = Typography(
     titleLarge = TextStyle(
         fontFamily = baseFont,
@@ -118,48 +128,113 @@ val FramePulseTypography = buildFramePulseTypography()
 @Suppress("ModifierParameter")
 @Composable
 fun FramePulseLogoMark(accent: Color, modifier: Modifier = Modifier.size(34.dp)) {
+    val theme = LocalAppTheme.current
+    val context = LocalContext.current
+    val iconRev = AppIconManager.iconRevision
+    val customBmp = remember(iconRev) { AppIconManager.loadCustomBitmap(context) }
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF11203D), Color(0xFF091122))
-                )
-            )
-            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+            .background(theme.surfaceElevated)
+            .border(1.dp, accent.copy(alpha = 0.42f), RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(24.dp)) {
+        if (customBmp != null && !customBmp.isRecycled) {
+            Image(
+                bitmap = customBmp.asImageBitmap(),
+                contentDescription = "FramePulse Logo",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+        Canvas(modifier = Modifier.size(22.dp)) {
             val w = size.width
             val h = size.height
-            val hex = Path().apply {
-                moveTo(w * 0.50f, h * 0.08f)
-                lineTo(w * 0.88f, h * 0.29f)
-                lineTo(w * 0.88f, h * 0.71f)
-                lineTo(w * 0.50f, h * 0.92f)
-                lineTo(w * 0.12f, h * 0.71f)
-                lineTo(w * 0.12f, h * 0.29f)
-                close()
-            }
-            drawPath(
-                path = hex,
-                brush = Brush.linearGradient(listOf(accent, EmeraldNeon)),
-                style = Stroke(width = 1.6.dp.toPx(), join = StrokeJoin.Round)
+            drawRoundRect(
+                color = accent.copy(alpha = 0.75f),
+                topLeft = Offset(w * 0.08f, h * 0.08f),
+                size = Size(w * 0.84f, h * 0.84f),
+                cornerRadius = CornerRadius(w * 0.22f, w * 0.22f),
+                style = Stroke(width = 1.5.dp.toPx(), join = StrokeJoin.Round)
             )
             val pulse = Path().apply {
-                moveTo(w * 0.18f, h * 0.54f)
+                moveTo(w * 0.20f, h * 0.54f)
                 lineTo(w * 0.34f, h * 0.54f)
                 lineTo(w * 0.44f, h * 0.28f)
-                lineTo(w * 0.55f, h * 0.76f)
-                lineTo(w * 0.65f, h * 0.42f)
+                lineTo(w * 0.55f, h * 0.74f)
+                lineTo(w * 0.65f, h * 0.43f)
                 lineTo(w * 0.72f, h * 0.54f)
-                lineTo(w * 0.84f, h * 0.54f)
+                lineTo(w * 0.82f, h * 0.54f)
             }
             drawPath(
                 path = pulse,
-                brush = Brush.horizontalGradient(listOf(accent, EmeraldNeon)),
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                color = accent,
+                style = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
+        }
+        }
+    }
+}
+
+@Composable
+fun SegmentedSubTabBar(
+    tabs: List<String>,
+    selectedIndex: Int,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onSelect: (Int) -> Unit
+) {
+    val theme = LocalAppTheme.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(theme.cardBg)
+            .border(1.dp, theme.borderSubtle, RoundedCornerShape(12.dp))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        tabs.forEachIndexed { idx, label ->
+            val selected = idx == selectedIndex
+            val pillBg by animateColorAsState(
+                targetValue = if (selected) accent.copy(alpha = 0.16f) else Color.Transparent,
+                animationSpec = tween(200, easing = FastOutSlowInEasing),
+                label = "subtab_bg"
+            )
+            val pillBorder by animateColorAsState(
+                targetValue = if (selected) accent.copy(alpha = 0.42f) else Color.Transparent,
+                animationSpec = tween(200, easing = FastOutSlowInEasing),
+                label = "subtab_border"
+            )
+            val textCol by animateColorAsState(
+                targetValue = if (selected) accent else TextSecondary,
+                animationSpec = tween(180, easing = FastOutSlowInEasing),
+                label = "subtab_txt"
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 34.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(pillBg)
+                    .border(
+                        width = if (selected) 1.dp else 0.dp,
+                        color = pillBorder,
+                        shape = RoundedCornerShape(9.dp)
+                    )
+                    .tactileClickable(pressedScale = 0.96f) { onSelect(idx) }
+                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    color = textCol,
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -201,6 +276,7 @@ fun CyberCard(
     modifier: Modifier = Modifier,
     borderColor: Color = Color.Unspecified,
     accentGlow: Color? = null,
+    fillHeight: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val theme = LocalAppTheme.current
@@ -209,36 +285,34 @@ fun CyberCard(
     } else {
         borderColor
     }
+    val surfaceMod = if (fillHeight) modifier.fillMaxWidth().fillMaxHeight() else modifier.fillMaxWidth()
+    val outerMod = if (fillHeight) Modifier.fillMaxWidth().fillMaxHeight() else Modifier.fillMaxWidth()
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        modifier = surfaceMod,
+        shape = RoundedCornerShape(16.dp),
         color = theme.cardBg,
         border = BorderStroke(1.dp, resolvedBorder)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    if (accentGlow != null) {
-                        Brush.verticalGradient(
-                            listOf(
-                                accentGlow.copy(alpha = 0.11f),
-                                accentGlow.copy(alpha = 0.02f),
-                                Color.Transparent
+        Column(modifier = outerMod) {
+            if (accentGlow != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.5.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    accentGlow.copy(alpha = 0.75f),
+                                    accentGlow.copy(alpha = 0.18f),
+                                    Color.Transparent
+                                )
                             )
                         )
-                    } else {
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.035f),
-                                Color.Transparent
-                            )
-                        )
-                    }
                 )
-        ) {
+            }
             Column(
-                modifier = Modifier.padding(16.dp),
+                modifier = (if (fillHeight) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth())
+                    .padding(16.dp),
                 content = content
             )
         }
@@ -266,22 +340,21 @@ fun SectionTitle(
             if (iconType != null) {
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(accent.copy(alpha = 0.12f))
-                        .border(0.8.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(7.dp)),
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(accent.copy(alpha = 0.11f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    MiniVectorIcon(type = iconType, tint = accent, modifier = Modifier.size(13.5.dp))
+                    MiniVectorIcon(type = iconType, tint = accent, modifier = Modifier.size(15.dp))
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(9.dp))
             }
             Text(
                 text = title,
                 color = TextPrimary,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.65.sp,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -291,17 +364,15 @@ fun SectionTitle(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(7.dp))
-                    .background(accent.copy(alpha = 0.13f))
-                    .border(1.dp, accent.copy(alpha = 0.38f), RoundedCornerShape(7.dp))
+                    .background(accent.copy(alpha = 0.11f))
+                    .border(0.8.dp, accent.copy(alpha = 0.24f), RoundedCornerShape(7.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = badge,
                     color = accent,
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -870,35 +941,82 @@ fun MiniVectorIcon(type: String, tint: Color, modifier: Modifier = Modifier.size
                 drawCircle(tint, radius = w * 0.24f)
             }
             "cpu" -> {
+                val pSw = sw * 0.88f
                 drawRoundRect(
                     color = tint,
-                    topLeft = Offset(w * 0.22f, h * 0.22f),
-                    size = Size(w * 0.56f, h * 0.56f),
-                    cornerRadius = CornerRadius(w * 0.1f, w * 0.1f),
+                    topLeft = Offset(w * 0.24f, h * 0.24f),
+                    size = Size(w * 0.52f, h * 0.52f),
+                    cornerRadius = CornerRadius(w * 0.11f, w * 0.11f),
                     style = Stroke(sw)
                 )
                 drawRoundRect(
-                    color = tint,
-                    topLeft = Offset(w * 0.40f, h * 0.40f),
-                    size = Size(w * 0.20f, h * 0.20f),
-                    cornerRadius = CornerRadius(w * 0.04f, w * 0.04f)
+                    color = tint.copy(alpha = 0.28f),
+                    topLeft = Offset(w * 0.38f, h * 0.38f),
+                    size = Size(w * 0.24f, h * 0.24f),
+                    cornerRadius = CornerRadius(w * 0.05f, w * 0.05f)
                 )
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.38f, h * 0.38f),
+                    size = Size(w * 0.24f, h * 0.24f),
+                    cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
+                    style = Stroke(pSw * 0.8f)
+                )
+                listOf(0.38f, 0.62f).forEach { f ->
+                    drawLine(tint, Offset(w * f, h * 0.09f), Offset(w * f, h * 0.22f), strokeWidth = pSw, cap = StrokeCap.Round)
+                    drawLine(tint, Offset(w * f, h * 0.78f), Offset(w * f, h * 0.91f), strokeWidth = pSw, cap = StrokeCap.Round)
+                    drawLine(tint, Offset(w * 0.09f, h * f), Offset(w * 0.22f, h * f), strokeWidth = pSw, cap = StrokeCap.Round)
+                    drawLine(tint, Offset(w * 0.78f, h * f), Offset(w * 0.91f, h * f), strokeWidth = pSw, cap = StrokeCap.Round)
+                }
+            }
+            "device" -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.24f, h * 0.10f),
+                    size = Size(w * 0.52f, h * 0.80f),
+                    cornerRadius = CornerRadius(w * 0.12f, w * 0.12f),
+                    style = Stroke(sw)
+                )
+                drawLine(tint.copy(alpha = 0.65f), Offset(w * 0.42f, h * 0.22f), Offset(w * 0.58f, h * 0.22f), strokeWidth = sw * 0.8f, cap = StrokeCap.Round)
+                val chk = Path().apply {
+                    moveTo(w * 0.38f, h * 0.54f)
+                    lineTo(w * 0.47f, h * 0.63f)
+                    lineTo(w * 0.63f, h * 0.44f)
+                }
+                drawPath(chk, color = tint, style = Stroke(sw * 0.92f, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             "temp" -> {
-                drawLine(tint, Offset(w * 0.5f, h * 0.14f), Offset(w * 0.5f, h * 0.64f), strokeWidth = sw * 1.3f, cap = StrokeCap.Round)
-                drawCircle(tint, radius = w * 0.20f, center = Offset(w * 0.5f, h * 0.74f))
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.37f, h * 0.10f),
+                    size = Size(w * 0.26f, h * 0.54f),
+                    cornerRadius = CornerRadius(w * 0.13f, w * 0.13f),
+                    style = Stroke(sw * 0.92f)
+                )
+                drawCircle(tint.copy(alpha = 0.24f), radius = w * 0.23f, center = Offset(w * 0.50f, h * 0.73f))
+                drawCircle(tint, radius = w * 0.22f, center = Offset(w * 0.50f, h * 0.73f), style = Stroke(sw * 0.92f))
+                drawCircle(tint, radius = w * 0.11f, center = Offset(w * 0.50f, h * 0.73f))
+                drawLine(tint, Offset(w * 0.50f, h * 0.34f), Offset(w * 0.50f, h * 0.68f), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
             }
             "ram" -> {
                 drawRoundRect(
                     color = tint,
-                    topLeft = Offset(w * 0.12f, h * 0.28f),
-                    size = Size(w * 0.76f, h * 0.44f),
-                    cornerRadius = CornerRadius(w * 0.08f, w * 0.08f),
+                    topLeft = Offset(w * 0.10f, h * 0.24f),
+                    size = Size(w * 0.80f, h * 0.46f),
+                    cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
                     style = Stroke(sw)
                 )
-                drawLine(tint, Offset(w * 0.34f, h * 0.42f), Offset(w * 0.34f, h * 0.58f), strokeWidth = sw, cap = StrokeCap.Round)
-                drawLine(tint, Offset(w * 0.52f, h * 0.42f), Offset(w * 0.52f, h * 0.58f), strokeWidth = sw, cap = StrokeCap.Round)
-                drawLine(tint, Offset(w * 0.68f, h * 0.42f), Offset(w * 0.68f, h * 0.58f), strokeWidth = sw, cap = StrokeCap.Round)
+                listOf(0.24f, 0.44f, 0.64f).forEach { x ->
+                    drawRoundRect(
+                        color = tint.copy(alpha = 0.35f),
+                        topLeft = Offset(w * x, h * 0.36f),
+                        size = Size(w * 0.12f, h * 0.22f),
+                        cornerRadius = CornerRadius(w * 0.03f, w * 0.03f)
+                    )
+                }
+                listOf(0.24f, 0.40f, 0.60f, 0.76f).forEach { x ->
+                    drawLine(tint, Offset(w * x, h * 0.72f), Offset(w * x, h * 0.86f), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
+                }
             }
             "net" -> {
                 val up = Path().apply {
@@ -968,30 +1086,45 @@ fun MiniVectorIcon(type: String, tint: Color, modifier: Modifier = Modifier.size
             }
             "trophy" -> {
                 val cup = Path().apply {
-                    moveTo(w * 0.26f, h * 0.16f)
-                    lineTo(w * 0.74f, h * 0.16f)
-                    lineTo(w * 0.70f, h * 0.48f)
-                    cubicTo(w * 0.68f, h * 0.62f, w * 0.58f, h * 0.68f, w * 0.50f, h * 0.68f)
-                    cubicTo(w * 0.42f, h * 0.68f, w * 0.32f, h * 0.62f, w * 0.30f, h * 0.48f)
+                    moveTo(w * 0.28f, h * 0.16f)
+                    lineTo(w * 0.72f, h * 0.16f)
+                    lineTo(w * 0.68f, h * 0.48f)
+                    cubicTo(w * 0.66f, h * 0.60f, w * 0.58f, h * 0.66f, w * 0.50f, h * 0.66f)
+                    cubicTo(w * 0.42f, h * 0.66f, w * 0.34f, h * 0.60f, w * 0.32f, h * 0.48f)
                     close()
                 }
-                drawPath(cup, color = tint, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                drawLine(tint, Offset(w * 0.50f, h * 0.68f), Offset(w * 0.50f, h * 0.84f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawPath(cup, color = tint.copy(alpha = 0.16f))
+                drawPath(cup, color = tint, style = Stroke(sw * 0.95f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                val leftHandle = Path().apply {
+                    moveTo(w * 0.28f, h * 0.24f)
+                    cubicTo(w * 0.12f, h * 0.24f, w * 0.12f, h * 0.46f, w * 0.30f, h * 0.46f)
+                }
+                val rightHandle = Path().apply {
+                    moveTo(w * 0.72f, h * 0.24f)
+                    cubicTo(w * 0.88f, h * 0.24f, w * 0.88f, h * 0.46f, w * 0.70f, h * 0.46f)
+                }
+                drawPath(leftHandle, color = tint, style = Stroke(sw * 0.85f, cap = StrokeCap.Round))
+                drawPath(rightHandle, color = tint, style = Stroke(sw * 0.85f, cap = StrokeCap.Round))
+                drawLine(tint, Offset(w * 0.50f, h * 0.66f), Offset(w * 0.50f, h * 0.84f), strokeWidth = sw * 0.95f, cap = StrokeCap.Round)
                 drawLine(tint, Offset(w * 0.32f, h * 0.84f), Offset(w * 0.68f, h * 0.84f), strokeWidth = sw, cap = StrokeCap.Round)
             }
             "palette" -> {
-                drawCircle(tint, radius = w * 0.38f, style = Stroke(sw))
-                drawCircle(tint, radius = w * 0.075f, center = Offset(w * 0.36f, h * 0.40f))
-                drawCircle(tint, radius = w * 0.075f, center = Offset(w * 0.60f, h * 0.36f))
-                drawCircle(tint, radius = w * 0.075f, center = Offset(w * 0.64f, h * 0.58f))
+                drawCircle(tint.copy(alpha = 0.22f), radius = w * 0.24f, center = Offset(w * 0.36f, h * 0.40f))
+                drawCircle(tint, radius = w * 0.24f, center = Offset(w * 0.36f, h * 0.40f), style = Stroke(sw * 0.9f))
+                drawCircle(tint.copy(alpha = 0.22f), radius = w * 0.24f, center = Offset(w * 0.64f, h * 0.40f))
+                drawCircle(tint, radius = w * 0.24f, center = Offset(w * 0.64f, h * 0.40f), style = Stroke(sw * 0.9f))
+                drawCircle(tint.copy(alpha = 0.32f), radius = w * 0.24f, center = Offset(w * 0.50f, h * 0.64f))
+                drawCircle(tint, radius = w * 0.24f, center = Offset(w * 0.50f, h * 0.64f), style = Stroke(sw * 0.9f))
             }
             "sliders" -> {
-                val ys = listOf(0.28f, 0.52f, 0.76f)
-                val xs = listOf(0.35f, 0.68f, 0.44f)
+                val ys = listOf(0.26f, 0.50f, 0.74f)
+                val xs = listOf(0.36f, 0.66f, 0.46f)
                 ys.forEachIndexed { idx, yf ->
                     val y = h * yf
-                    drawLine(tint.copy(alpha = 0.6f), Offset(w * 0.12f, y), Offset(w * 0.88f, y), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
-                    drawCircle(tint, radius = w * 0.11f, center = Offset(w * xs[idx], y))
+                    val x = w * xs[idx]
+                    drawLine(tint.copy(alpha = 0.45f), Offset(w * 0.12f, y), Offset(w * 0.88f, y), strokeWidth = sw * 0.8f, cap = StrokeCap.Round)
+                    drawLine(tint, Offset(w * 0.12f, y), Offset(x, y), strokeWidth = sw * 0.9f, cap = StrokeCap.Round)
+                    drawCircle(tint, radius = w * 0.105f, center = Offset(x, y))
                 }
             }
             "info" -> {

@@ -37,9 +37,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,6 +82,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -260,7 +263,9 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
         LaunchedEffect(Unit) { availableUpdate = UpdateChecker.checkLatest(context) }
 
         var isAppForeground by remember { mutableStateOf(true) }
-        var selectedTab by remember { mutableIntStateOf(0) }
+        var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+        var monitorSubTab by rememberSaveable { mutableIntStateOf(0) }
+        var setupSubTab by rememberSaveable { mutableIntStateOf(0) }
         var showHomePresets by remember { mutableStateOf(false) }
         var showHomeLeaderboard by remember { mutableStateOf(false) }
         var showHomeThemes by remember { mutableStateOf(false) }
@@ -540,11 +545,16 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         letterSpacing = (-0.3).sp
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    val badgeCol = if (globalOwnerFlag) AmberVolt else activeAccent
+                                    val isBetaBuild = currentAppVersion.contains("beta", ignoreCase = true)
+                                    val badgeCol = when {
+                                        globalOwnerFlag -> AmberVolt
+                                        isBetaBuild -> AmberVolt
+                                        else -> activeAccent
+                                    }
                                     val badgeTxt = when {
                                         globalOwnerFlag -> "OWNER"
-                                        isId -> "TRAKTIR ☕"
-                                        else -> "FREE • ☕"
+                                        isBetaBuild -> "BETA"
+                                        else -> "v$currentAppVersion"
                                     }
                                     Box(
                                         modifier = Modifier
@@ -559,13 +569,13 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 }
                                 Spacer(Modifier.height(3.dp))
                                 val engineText = when {
-                                    telemetry.isTrueGameFps && telemetry.activeSurfaceName.isNotBlank() -> "SF • ${telemetry.activeSurfaceName}"
+                                    telemetry.isTrueGameFps && telemetry.activeSurfaceName.isNotBlank() -> "${str.modeAccurate} • ${telemetry.activeSurfaceName}"
                                     shizukuConnected -> "Shizuku • ${telemetry.displayRefreshHz}Hz"
-                                    else -> "Standard • ${telemetry.displayRefreshHz}Hz"
+                                    else -> "${str.modeStandard} • ${telemetry.displayRefreshHz}Hz"
                                 }
                                 StatusDotPill(
                                     label = engineText,
-                                    color = if (shizukuConnected) EmeraldNeon else TextSecondary,
+                                    color = if (shizukuConnected) activeAccent else TextSecondary,
                                     pulsing = serviceRunning || shizukuConnected
                                 )
                             }
@@ -601,6 +611,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         serviceRunning = true
                                     }
                                 }
+                                FramePulseWidgetProvider.refreshAll(context)
                             },
                             shape = RoundedCornerShape(13.dp),
                             colors = ButtonDefaults.buttonColors(
@@ -610,7 +621,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                         ) {
                             Text(
                                 text = if (serviceRunning) str.stopHud else str.startHud,
-                                color = Color.Black,
+                                color = contrastOn(hudBtnBg),
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 11.5.sp,
                                 letterSpacing = 0.4.sp
@@ -630,7 +641,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                         // (tab id, label) in display order. Ids: 0 Monitor, 4 Games, 1 Studio, 2 Sensors, 3 Setup.
                         val tabs = listOf(
                             0 to str.tabMonitor,
-                            4 to (if (isId) "Game" else "Games"),
+                            4 to str.tabGames,
                             1 to str.tabStudio,
                             2 to str.tabSensors,
                             3 to str.tabSetup
@@ -703,9 +714,20 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 )
                                 Spacer(Modifier.height(10.dp))
                             }
+                            SegmentedSubTabBar(
+                                tabs = listOf(str.subOverview, str.subBoost, str.subHardware),
+                                selectedIndex = monitorSubTab,
+                                accent = activeAccent,
+                                onSelect = { monitorSubTab = it }
+                            )
+                        }
+
+                        if (monitorSubTab == 0) {
+                        item {
                             ProHomeCommandHub(
                                 theme = activeAppTheme,
                                 fontFamily = activeAppFont.fontFamily,
+                                str = str,
                                 onOpenPresets = { showHomePresets = true },
                                 onOpenLeaderboard = { showHomeLeaderboard = true },
                                 onOpenThemes = { showHomeThemes = true },
@@ -715,12 +737,11 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
 
                         item {
                             CyberCard(
-                                borderColor = activeAccent.copy(alpha = 0.45f),
                                 accentGlow = activeAccent
                             ) {
                                 SectionTitle(
                                     title = str.realTimeFramePacing,
-                                    badge = if (telemetry.isTrueGameFps) "SURFACEFLINGER" else "CHOREOGRAPHER",
+                                    badge = if (telemetry.isTrueGameFps) str.modeAccurate else str.modeStandard,
                                     accent = activeAccent,
                                     iconType = "pulse"
                                 )
@@ -732,7 +753,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     Row(verticalAlignment = Alignment.Bottom) {
                                         val heroFpsColor by animateColorAsState(
                                             targetValue = when {
-                                                telemetry.fps >= 50 -> EmeraldNeon
+                                                telemetry.fps >= 50 -> TextPrimary
                                                 telemetry.fps >= 30 -> AmberVolt
                                                 else -> CrimsonAccent
                                             },
@@ -784,6 +805,9 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                             }
                         }
 
+                        }
+
+                        if (monitorSubTab == 2) {
                         item {
                             val caps = CapabilityEngine.inspect(
                                 context = context,
@@ -795,25 +819,26 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 caps = caps,
                                 accent = activeAccent,
                                 isId = isId,
+                                str = str,
                                 onOpenSetup = { selectedTab = 3 }
                             )
                         }
+                        }
 
+                        if (monitorSubTab == 1) {
                         item {
                             val turboBadge = when {
-                                thermalCooldown -> "COOLDOWN"
-                                fixedPerfLive -> "PERF HAL ON"
-                                turboAutoBoost -> "AUTO READY"
-                                else -> "SHIZUKU"
+                                thermalCooldown -> str.statusCooldown
+                                fixedPerfLive -> str.statusActive
+                                turboAutoBoost -> str.statusAuto
+                                else -> str.statusNeedsShizuku
                             }
                             val turboBadgeColor = when {
                                 thermalCooldown -> AmberVolt
-                                fixedPerfLive -> EmeraldNeon
                                 else -> activeAccent
                             }
                             CyberCard(
-                                borderColor = if (fixedPerfLive) EmeraldNeon.copy(alpha = 0.55f) else activeAppTheme.borderSubtle,
-                                accentGlow = if (fixedPerfLive) EmeraldNeon else null
+                                accentGlow = if (fixedPerfLive) activeAccent else null
                             ) {
                                 SectionTitle(str.gameTurboEngine, turboBadge, turboBadgeColor, iconType = "bolt")
                                 val targetShort = lastGamePkg.substringAfterLast('.').ifBlank { str.autoWhilePlaying }
@@ -876,7 +901,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     ) {
                                         Text(
                                             text = if (isBoosting) str.boosting else str.boostNow,
-                                            color = Color.Black,
+                                            color = contrastOn(activeAppTheme.accent),
                                             fontWeight = FontWeight.ExtraBold,
                                             fontSize = 11.5.sp
                                         )
@@ -996,10 +1021,19 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 }
                                 SectionTitle(
                                     title = str.sessionBenchmark,
-                                    badge = recBadge,
-                                    accent = if (isRecording) CrimsonAccent else EmeraldNeon,
+                                    badge = if (isRecording) recBadge else str.statusReady,
+                                    accent = if (isRecording) CrimsonAccent else activeAccent,
                                     iconType = "record"
                                 )
+                                if (!isRecording && benchmarkHistory.isEmpty()) {
+                                    Text(
+                                        text = str.recordDesc,
+                                        color = TextSecondary,
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 16.sp
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                }
                                 Button(
                                     onClick = {
                                         if (isRecording) {
@@ -1229,94 +1263,114 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                             }
                         }
 
+                        }
+
+                        if (monitorSubTab == 0) {
                         item {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                CyberCard(modifier = Modifier.weight(1f)) {
+                                CyberCard(modifier = Modifier.weight(1f), fillHeight = true) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            MiniVectorIcon("cpu", PurpleGpu, Modifier.size(13.dp))
-                                            Spacer(Modifier.width(5.dp))
-                                            Text("CPU & GPU", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            MiniVectorIcon("cpu", activeAccent, Modifier.size(14.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("CPU & GPU", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                         }
-                                        Text(telemetry.cpuSource, color = activeAccent, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+                                        Text(
+                                            String.format(Locale.US, "%.2f GHz", telemetry.cpuMaxGhz),
+                                            color = TextMuted,
+                                            fontSize = 9.5.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        )
                                     }
-                                    Spacer(Modifier.height(6.dp))
+                                    Spacer(Modifier.height(8.dp))
                                     Text(
-                                        text = "CPU ${telemetry.cpuLoadPercent}%",
+                                        text = "${telemetry.cpuLoadPercent}%",
                                         color = TextPrimary,
-                                        fontSize = 19.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold,
                                         fontFamily = FontFamily.Monospace,
                                         style = TextStyle(fontFeatureSettings = "tnum")
                                     )
                                     Text(
-                                        text = "GPU ${telemetry.gpuLoadPercent?.let { "$it%" } ?: "N/A"} • ${String.format(Locale.US, "%.2f", telemetry.cpuMaxGhz)}G",
-                                        color = PurpleGpu,
-                                        fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace
+                                        text = "GPU ${telemetry.gpuLoadPercent?.let { "$it%" } ?: "—"}",
+                                        color = TextSecondary,
+                                        fontSize = 11.sp
                                     )
-                                    Spacer(Modifier.height(7.dp))
+                                    Spacer(Modifier.weight(1f))
+                                    Spacer(Modifier.height(8.dp))
                                     SmoothMetricBar(
                                         progress = (telemetry.cpuLoadPercent / 100f).coerceIn(0f, 1f),
                                         color = activeAccent,
                                         height = 5.dp
                                     )
                                 }
-                                CyberCard(modifier = Modifier.weight(1f)) {
+                                CyberCard(modifier = Modifier.weight(1f), fillHeight = true) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            MiniVectorIcon("temp", AmberVolt, Modifier.size(13.dp))
-                                            Spacer(Modifier.width(5.dp))
-                                            Text("THERMAL", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            MiniVectorIcon("temp", activeAccent, Modifier.size(14.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                str.thermalLabel,
+                                                color = TextSecondary,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
                                         }
-                                        val thermTag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && telemetry.thermalStatus >= PowerManager.THERMAL_STATUS_MODERATE) {
-                                            "THROTTLE"
-                                        } else {
-                                            "${telemetry.batteryPercent}%"
-                                        }
+                                        val isThrottling = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && telemetry.thermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
                                         Text(
-                                            thermTag,
-                                            color = if (thermTag == "THROTTLE") CrimsonAccent else EmeraldNeon,
-                                            fontSize = 9.5.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            if (isThrottling) str.statusWarm else "${telemetry.batteryPercent}%",
+                                            color = if (isThrottling) CrimsonAccent else TextSecondary,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
                                             fontFamily = FontFamily.Monospace
                                         )
                                     }
-                                    Spacer(Modifier.height(6.dp))
-                                    val tempCol = when {
+                                    Spacer(Modifier.height(8.dp))
+                                    val tempTextCol = when {
                                         telemetry.batteryTempC >= 42f -> CrimsonAccent
                                         telemetry.batteryTempC >= 38f -> AmberVolt
-                                        else -> CyberCyan
+                                        else -> TextPrimary
+                                    }
+                                    val tempBarCol = when {
+                                        telemetry.batteryTempC >= 42f -> CrimsonAccent
+                                        telemetry.batteryTempC >= 38f -> AmberVolt
+                                        else -> activeAccent
                                     }
                                     Text(
                                         text = String.format(Locale.US, "%.1f °C", telemetry.batteryTempC),
-                                        color = tempCol,
-                                        fontSize = 19.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        color = tempTextCol,
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold,
                                         fontFamily = FontFamily.Monospace,
                                         style = TextStyle(fontFeatureSettings = "tnum")
                                     )
                                     Text(
                                         text = String.format(Locale.US, "%s%.1f W • %d mA", if (telemetry.isCharging) "+" else "-", telemetry.powerWatts, telemetry.currentMa),
-                                        color = if (telemetry.isCharging) EmeraldNeon else AmberVolt,
+                                        color = if (telemetry.isCharging) EmeraldNeon else TextSecondary,
                                         fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    Spacer(Modifier.height(7.dp))
+                                    Spacer(Modifier.weight(1f))
+                                    Spacer(Modifier.height(8.dp))
                                     SmoothMetricBar(
                                         progress = ((telemetry.batteryTempC - 25f) / 25f).coerceIn(0f, 1f),
-                                        color = tempCol,
+                                        color = tempBarCol,
                                         height = 5.dp
                                     )
                                 }
@@ -1325,85 +1379,122 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
 
                         item {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                CyberCard(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        MiniVectorIcon("ram", PinkRam, Modifier.size(13.dp))
-                                        Spacer(Modifier.width(5.dp))
-                                        Text("MEMORY (RAM)", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                CyberCard(modifier = Modifier.weight(1f), fillHeight = true) {
+                                    val ramRatio = if (telemetry.ramTotalGb > 0f) (telemetry.ramUsedGb / telemetry.ramTotalGb).coerceIn(0f, 1f) else 0f
+                                    val ramFreeGb = (telemetry.ramTotalGb - telemetry.ramUsedGb).coerceAtLeast(0f)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            MiniVectorIcon("ram", activeAccent, Modifier.size(14.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(str.memoryLabel, color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                        Text(
+                                            "${(ramRatio * 100).roundToInt()}%",
+                                            color = TextSecondary,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFamily = FontFamily.Monospace
+                                        )
                                     }
-                                    Spacer(Modifier.height(6.dp))
+                                    Spacer(Modifier.height(8.dp))
                                     Text(
                                         text = String.format(Locale.US, "%.1f / %.1f GB", telemetry.ramUsedGb, telemetry.ramTotalGb),
                                         color = TextPrimary,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
                                         fontFamily = FontFamily.Monospace,
                                         style = TextStyle(fontFeatureSettings = "tnum")
                                     )
-                                    val ramRatio = if (telemetry.ramTotalGb > 0f) (telemetry.ramUsedGb / telemetry.ramTotalGb).coerceIn(0f, 1f) else 0f
-                                    Spacer(Modifier.height(7.dp))
+                                    Text(
+                                        text = String.format(Locale.US, "%.1f %s", ramFreeGb, str.freeGbSuffix),
+                                        color = TextSecondary,
+                                        fontSize = 11.sp
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    Spacer(Modifier.height(8.dp))
                                     SmoothMetricBar(
                                         progress = ramRatio,
-                                        color = PinkRam,
+                                        color = if (ramRatio >= 0.88f) AmberVolt else activeAccent,
                                         height = 5.dp
                                     )
                                 }
-                                CyberCard(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        MiniVectorIcon("net", EmeraldNeon, Modifier.size(13.dp))
-                                        Spacer(Modifier.width(5.dp))
-                                        Text("NETWORK I/O", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                CyberCard(modifier = Modifier.weight(1f), fillHeight = true) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            MiniVectorIcon("net", activeAccent, Modifier.size(14.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(str.networkLabel, color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                        val pingStatus = when {
+                                            telemetry.pingMs < 0 -> "—"
+                                            telemetry.pingMs <= 60 -> str.pingGood
+                                            telemetry.pingMs <= 120 -> str.pingFair
+                                            else -> str.pingHigh
+                                        }
+                                        val pingColor = when {
+                                            telemetry.pingMs < 0 -> TextSecondary
+                                            telemetry.pingMs <= 60 -> EmeraldNeon
+                                            telemetry.pingMs <= 120 -> AmberVolt
+                                            else -> CrimsonAccent
+                                        }
+                                        Text(
+                                            pingStatus,
+                                            color = pingColor,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
                                     }
-                                    Spacer(Modifier.height(6.dp))
+                                    Spacer(Modifier.height(8.dp))
                                     Text(
-                                        text = "↓ ${telemetry.netDownKbps.toInt()} KB/s",
-                                        color = EmeraldNeon,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        text = if (telemetry.pingMs >= 0) "Ping ${telemetry.pingMs} ms" else "Ping — ms",
+                                        color = TextPrimary,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
                                         fontFamily = FontFamily.Monospace,
                                         style = TextStyle(fontFeatureSettings = "tnum")
                                     )
                                     Text(
-                                        text = "↑ ${telemetry.netUpKbps.toInt()} KB/s",
+                                        text = "↓ ${telemetry.netDownKbps.toInt()} • ↑ ${telemetry.netUpKbps.toInt()} KB/s",
                                         color = TextSecondary,
                                         fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    Spacer(Modifier.height(4.dp))
-                                    val pingColor = when {
-                                        telemetry.pingMs < 0 -> TextSecondary
-                                        telemetry.pingMs <= 60 -> EmeraldNeon
-                                        telemetry.pingMs <= 120 -> AmberVolt
-                                        else -> CrimsonAccent
-                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    Spacer(Modifier.height(6.dp))
                                     Text(
-                                        text = if (telemetry.pingMs >= 0) "PING ${telemetry.pingMs} ms" else "PING -- ms",
-                                        color = pingColor,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                    Text(
-                                        text = if (telemetry.jitterMs >= 0) "JITTER ${telemetry.jitterMs} ms" else "JITTER -- ms",
-                                        color = TextSecondary,
-                                        fontSize = 10.5.sp,
+                                        text = if (telemetry.jitterMs >= 0) "Jitter ${telemetry.jitterMs} ms" else "Jitter — ms",
+                                        color = TextMuted,
+                                        fontSize = 10.sp,
                                         fontFamily = FontFamily.Monospace
                                     )
                                 }
                             }
                         }
 
-                        if (telemetry.cores.isNotEmpty()) {
+                        }
+
+                        if (monitorSubTab == 2 && telemetry.cores.isNotEmpty()) {
                             item {
                                 CyberCard {
-                                    SectionTitle(str.cpuMatrix, "${telemetry.cores.size} CORES", activeAccent, iconType = "cpu")
+                                    SectionTitle(str.cpuMatrix, "${telemetry.cores.size} ${str.coresUnit}", activeAccent, iconType = "cpu")
                                     telemetry.cores.chunked(2).forEach { pair ->
                                         Row(
                                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                                         ) {
                                             pair.forEach { core ->
                                                 Column(modifier = Modifier.weight(1f)) {
@@ -1412,15 +1503,14 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                                         horizontalArrangement = Arrangement.SpaceBetween
                                                     ) {
                                                         Text(
-                                                            text = "C${core.coreIndex} ${if (core.isBigCore) "BIG" else "EFF"}",
-                                                            color = if (core.isBigCore) AmberVolt else TextSecondary,
-                                                            fontSize = 10.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            fontFamily = FontFamily.Monospace
+                                                            text = "Core ${core.coreIndex} • ${if (core.isBigCore) str.coreBig else str.coreEff}",
+                                                            color = if (core.isBigCore) TextPrimary else TextSecondary,
+                                                            fontSize = 10.5.sp,
+                                                            fontWeight = if (core.isBigCore) FontWeight.SemiBold else FontWeight.Medium
                                                         )
                                                         Text(
                                                             text = "${core.curMhz} MHz",
-                                                            color = TextPrimary,
+                                                            color = TextSecondary,
                                                             fontSize = 10.sp,
                                                             fontFamily = FontFamily.Monospace,
                                                             style = TextStyle(fontFeatureSettings = "tnum")
@@ -1429,7 +1519,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                                     Spacer(Modifier.height(4.dp))
                                                     SmoothMetricBar(
                                                         progress = (core.loadPercent / 100f).coerceIn(0f, 1f),
-                                                        color = if (core.isBigCore) AmberVolt else activeAccent,
+                                                        color = if (core.isBigCore) activeAccent else activeAccent.copy(alpha = 0.52f),
                                                         height = 4.5.dp
                                                     )
                                                 }
@@ -1447,6 +1537,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                             accent = activeAccent,
                             shizukuReady = shizukuConnected,
                             overlayGranted = overlayGranted,
+                            str = str,
                             onRequestNotif = onRequestNotif,
                             onSessionChanged = { serviceRunning = OverlayService.isRunning }
                         )
@@ -1859,6 +1950,20 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
 
                     else -> {
                         item {
+                            SegmentedSubTabBar(
+                                tabs = listOf(str.subSystem, str.subAppearance),
+                                selectedIndex = setupSubTab,
+                                accent = activeAccent,
+                                onSelect = { setupSubTab = it }
+                            )
+                        }
+
+                        if (setupSubTab == 1) {
+                        item {
+                            AppIconPickerCard(str = str, accent = activeAccent)
+                        }
+
+                        item {
                             val statusBadge = if (globalOwnerFlag) "OWNER" else str.proPriceBadge
                             val statusColor = if (globalOwnerFlag) AmberVolt else EmeraldNeon
                             CyberCard(borderColor = statusColor.copy(alpha = 0.5f), accentGlow = statusColor) {
@@ -1904,6 +2009,9 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                             }
                         }
 
+                        }
+
+                        if (setupSubTab == 0) {
                         item {
                             CyberCard {
                                 SectionTitle(str.setupOverlayTitle, if (overlayGranted) str.badgeActive else str.badgeRequired, if (overlayGranted) EmeraldNeon else AmberVolt)
@@ -1972,11 +2080,41 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
 
                         item {
                             CyberCard {
-                                SectionTitle(str.setupTileTitle, "FREE", CyberCyan)
-                                Text(text = str.setupTileDesc, color = TextSecondary, fontSize = 12.sp)
+                                SectionTitle(str.widgetCardTitle, "1×2 – 4×2", activeAccent, iconType = "device")
+                                Text(text = str.widgetCardDesc, color = TextSecondary, fontSize = 12.sp, lineHeight = 16.5.sp)
+                                Spacer(Modifier.height(10.dp))
+                                Button(
+                                    onClick = {
+                                        val pinned = FramePulseWidgetProvider.requestPinWidget(context)
+                                        Toast.makeText(
+                                            context,
+                                            if (pinned) str.widgetPinSent else str.widgetPinUnsupported,
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(11.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = activeAppTheme.accent)
+                                ) {
+                                    Text(
+                                        text = str.widgetPinBtn,
+                                        color = contrastOn(activeAppTheme.accent),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
+                                    )
+                                }
                             }
                         }
 
+                        item {
+                            CyberCard {
+                                SectionTitle(str.setupTileTitle, str.badgeOptional, activeAccent)
+                                Text(text = str.setupTileDesc, color = TextSecondary, fontSize = 12.sp)
+                            }
+                        }
+                        }
+
+                        if (setupSubTab == 1) {
                         item {
                             CyberCard {
                                 SectionTitle(str.setupLangTitle, resolvedLang.uppercase(Locale.US), activeAccent)
@@ -1999,6 +2137,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                                 langPref = code
                                                 Prefs.appLanguage = code
                                                 pushOverlayUpdate()
+                                                FramePulseWidgetProvider.refreshAll(context)
                                             }
                                         }
                                     }
@@ -2052,7 +2191,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         shape = RoundedCornerShape(10.dp)
                                     ) {
                                         Text(
-                                            if (isId) "Panduan Welcome" else "Welcome Guide",
+                                            str.welcomeGuideBtn,
                                             color = activeAccent,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
@@ -2074,7 +2213,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         shape = RoundedCornerShape(10.dp)
                                     ) {
                                         Text(
-                                            if (isId) "Reset Posisi HUD" else "Reset HUD Position",
+                                            str.resetHudPosBtn,
                                             color = AmberVolt,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
@@ -2095,7 +2234,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                                 } else {
                                                     Toast.makeText(
                                                         context,
-                                                        if (isId) "FramePulse sudah versi terbaru!" else "FramePulse is up to date!",
+                                                        str.upToDateToast,
                                                         Toast.LENGTH_SHORT
                                                     ).show()
                                                 }
@@ -2106,11 +2245,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
                                     Text(
-                                        text = if (isCheckingUpdate) {
-                                            if (isId) "Mengecek Update..." else "Checking Update..."
-                                        } else {
-                                            if (isId) "Cek Update Sekarang" else "Check for Updates"
-                                        },
+                                        text = if (isCheckingUpdate) str.checkingUpdatesBtn else str.checkUpdatesBtn,
                                         color = EmeraldNeon,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold
@@ -2119,13 +2254,16 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                             }
                         }
 
+                        }
+
+                        if (setupSubTab == 0) {
                         item {
                             CyberCard(
-                                borderColor = if (shizukuConnected) CyberCyan.copy(alpha = 0.45f) else Color.Unspecified,
-                                accentGlow = if (shizukuConnected) CyberCyan else null
+                                borderColor = if (shizukuConnected) activeAccent.copy(alpha = 0.45f) else Color.Unspecified,
+                                accentGlow = if (shizukuConnected) activeAccent else null
                             ) {
                                 SectionTitle(
-                                    title = "5. SHIZUKU PRO TWEAKS (NON-ROOT)",
+                                    title = "Shizuku Tweaks (Non-Root)",
                                     badge = if (shizukuConnected) "READY" else "SHIZUKU OFF",
                                     accent = if (shizukuConnected) EmeraldNeon else AmberVolt,
                                     iconType = "bolt"
@@ -2320,6 +2458,9 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                             }
                         }
 
+                        }
+
+                        if (setupSubTab == 1) {
                         item {
                             CyberCard {
                                 SectionTitle(
@@ -2398,8 +2539,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
 
                         item {
                             Text(
-                                text = "FramePulse v$currentAppVersion • Android ${Build.VERSION.RELEASE} • " +
-                                    (if (isId) "Ketuk untuk What's New" else "Tap for What's New"),
+                                text = "FramePulse v$currentAppVersion • Android ${Build.VERSION.RELEASE} • ${str.tapWhatsNew}",
                                 color = TextSecondary.copy(alpha = 0.78f),
                                 fontSize = 11.sp,
                                 textAlign = TextAlign.Center,
@@ -2412,6 +2552,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     }
                                     .padding(vertical = 8.dp)
                             )
+                        }
                         }
                     }
                 }

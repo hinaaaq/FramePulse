@@ -71,10 +71,10 @@ data class AppThemeSpec(
     /** Subtle 1dp border derived from the active theme's card surface so cards never clash. */
     val borderSubtle: Color
         get() = Color(
-            red = (cardBg.red + 0.12f).coerceAtMost(1f),
-            green = (cardBg.green + 0.13f).coerceAtMost(1f),
-            blue = (cardBg.blue + 0.15f).coerceAtMost(1f),
-            alpha = 0.85f
+            red = (cardBg.red + 0.10f).coerceAtMost(1f),
+            green = (cardBg.green + 0.11f).coerceAtMost(1f),
+            blue = (cardBg.blue + 0.13f).coerceAtMost(1f),
+            alpha = 0.78f
         )
 }
 
@@ -102,13 +102,13 @@ object AppThemeManager {
     val allThemes = listOf(
         AppThemeSpec(
             id = AppThemeId.CYBER_EMERALD,
-            name = "Cyber Emerald",
-            subtitleId = "Standar FramePulse • Gratis",
-            subtitleEn = "FramePulse Default • Free",
-            bgDark = Color(0xFF090D16),
-            cardBg = Color(0xFF111827),
-            accent = Color(0xFF10B981),
-            accentSecondary = Color(0xFF38BDF8),
+            name = "Slate Clean",
+            subtitleId = "Netral modern untuk harian & game • Gratis",
+            subtitleEn = "Modern neutral for daily & gaming • Free",
+            bgDark = Color(0xFF0C0F14),
+            cardBg = Color(0xFF141820),
+            accent = Color(0xFF3B82F6),
+            accentSecondary = Color(0xFF60A5FA),
             iconGlyph = "FP"
         ),
         AppThemeSpec(
@@ -436,64 +436,63 @@ fun ThemePickerDialog(
 fun ProHomeCommandHub(
     theme: AppThemeSpec,
     fontFamily: FontFamily,
+    str: AppLocaleStrings = AppStrings.forLang(),
     onOpenPresets: () -> Unit,
     onOpenLeaderboard: () -> Unit,
     onOpenThemes: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
-    val isId = AppStrings.resolveLangCode() == "id"
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
-            modifier = Modifier.fillMaxWidth()
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
         ) {
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .clip(RoundedCornerShape(16.dp))
                     .background(theme.cardBg)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(theme.accent.copy(alpha = 0.12f), Color.Transparent)
-                        )
-                    )
-                    .border(1.dp, theme.accent.copy(alpha = 0.38f), RoundedCornerShape(16.dp))
+                    .border(1.dp, theme.borderSubtle, RoundedCornerShape(16.dp))
                     .tactileClickable(onClick = onOpenPresets)
-                    .padding(13.dp)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(26.dp)
+                            .size(28.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(theme.accent.copy(alpha = 0.16f)),
+                            .background(theme.accent.copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        MiniVectorIcon("sliders", theme.accent, Modifier.size(14.dp))
+                        MiniVectorIcon("sliders", theme.accent, Modifier.size(15.dp))
                     }
                     Text(
-                        if (isId) "Preset Game" else "Game Presets",
+                        str.quickPresetsTitle,
                         color = TextPrimary,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.5.sp,
                         fontFamily = fontFamily,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    if (isId) "Profil 1-tap Valorant, MLBB, PUBG" else "1-tap profiles for Valorant, MLBB, PUBG",
+                    str.quickPresetsDesc,
                     color = TextSecondary,
-                    fontSize = 10.5.sp,
-                    lineHeight = 14.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
                     fontFamily = fontFamily,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -503,46 +502,43 @@ fun ProHomeCommandHub(
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .clip(RoundedCornerShape(16.dp))
                     .background(theme.cardBg)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(theme.accentSecondary.copy(alpha = 0.12f), Color.Transparent)
-                        )
-                    )
-                    .border(1.dp, theme.accentSecondary.copy(alpha = 0.38f), RoundedCornerShape(16.dp))
+                    .border(1.dp, theme.borderSubtle, RoundedCornerShape(16.dp))
                     .tactileClickable(onClick = onOpenLeaderboard)
-                    .padding(13.dp)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(26.dp)
+                            .size(28.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(theme.accentSecondary.copy(alpha = 0.16f)),
+                            .background(theme.accent.copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        MiniVectorIcon("trophy", theme.accentSecondary, Modifier.size(14.dp))
+                        MiniVectorIcon("trophy", theme.accent, Modifier.size(15.dp))
                     }
                     Text(
-                        "Leaderboard",
+                        str.leaderboardTitle,
                         color = TextPrimary,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.5.sp,
                         fontFamily = fontFamily,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    if (isId) "Rank Global & Flex Card" else "Global Rank & Flex Card",
+                    str.leaderboardDesc,
                     color = TextSecondary,
-                    fontSize = 10.5.sp,
-                    lineHeight = 14.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
                     fontFamily = fontFamily,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -573,7 +569,7 @@ fun ProHomeCommandHub(
                 ) {
                     MiniVectorIcon("palette", theme.accent, Modifier.size(15.dp))
                     Text(
-                        "${if (isId) "Tema" else "Theme"}: ${theme.name}",
+                        "${str.themeLabel}: ${theme.name}",
                         color = TextPrimary,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.5.sp,
@@ -604,7 +600,7 @@ fun ProHomeCommandHub(
             ) {
                 MiniVectorIcon("info", TextSecondary, Modifier.size(14.dp))
                 Text(
-                    if (isId) "Info" else "About",
+                    str.aboutLabel,
                     color = TextPrimary,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 11.5.sp,

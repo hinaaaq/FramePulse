@@ -41,6 +41,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -297,28 +299,33 @@ fun saveFlexCardToGallery(
         canvas.drawText("github.com/hinaaaq/FramePulse", 54f, 568f, subPaint)
 
         val filename = "FramePulse_Flex_${System.currentTimeMillis()}.png"
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, filename)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, filename)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
                 put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/FramePulse")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
-        }
-        val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
-        val written = context.contentResolver.openOutputStream(uri)?.use { out ->
-            created.compress(Bitmap.CompressFormat.PNG, 100, out)
-        } ?: false
-        if (!written) {
-            runCatching { context.contentResolver.delete(uri, null, null) }
-            return false
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+            val written = context.contentResolver.openOutputStream(uri)?.use { out ->
+                created.compress(Bitmap.CompressFormat.PNG, 100, out)
+            } ?: false
+            if (!written) {
+                runCatching { context.contentResolver.delete(uri, null, null) }
+                return false
+            }
             values.clear()
             values.put(MediaStore.Images.Media.IS_PENDING, 0)
             context.contentResolver.update(uri, values, null, null)
+            true
+        } else {
+            val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir
+            val dir = File(baseDir, "FramePulse").apply { mkdirs() }
+            val file = File(dir, filename)
+            FileOutputStream(file).use { out ->
+                created.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
         }
-        true
     }.also {
         runCatching { bmp?.recycle() }
     }.getOrDefault(false)
@@ -545,6 +552,15 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                         enabled = activeBenchmark != null && !submitting,
                         onClick = {
                             val bench = activeBenchmark ?: return@Button
+                            if (email.isBlank()) {
+                                Toast.makeText(
+                                    context,
+                                    if (isId) "Tautkan akun Google dulu di menu Akun / Setup untuk kirim skor"
+                                    else "Link a Google account in Setup first to submit verified scores",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                return@Button
+                            }
                             submitting = true
                             scope.launch {
                                 submitLeaderboardScore(email, nickname, selectedGame, bench)
@@ -850,9 +866,9 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = AmberVolt)
                 ) {
                     Text(
-                        if (isId) "Dukung Developer (Tako) ☕" else "Support Developer (Tako) ☕",
-                        color = Color.Black,
-                        fontWeight = FontWeight.ExtraBold,
+                        if (isId) "Dukung Developer via Tako" else "Support Developer on Tako",
+                        color = contrastOn(AmberVolt),
+                        fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
                     )
                 }

@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,11 +63,12 @@ fun LazyListScope.gamesTabItems(
     accent: Color,
     shizukuReady: Boolean,
     overlayGranted: Boolean,
+    str: AppLocaleStrings = AppStrings.forLang(),
     onRequestNotif: () -> Unit,
     onSessionChanged: () -> Unit
 ) {
     item {
-        GamesTabContent(isId, accent, shizukuReady, overlayGranted, onRequestNotif, onSessionChanged)
+        GamesTabContent(isId, accent, shizukuReady, overlayGranted, str, onRequestNotif, onSessionChanged)
     }
 }
 
@@ -76,6 +78,7 @@ private fun GamesTabContent(
     accent: Color,
     shizukuReady: Boolean,
     overlayGranted: Boolean,
+    str: AppLocaleStrings,
     onRequestNotif: () -> Unit,
     onSessionChanged: () -> Unit
 ) {
@@ -92,10 +95,13 @@ private fun GamesTabContent(
     var sessionPkg by remember { mutableStateOf(Prefs.sessionPackage) }
     var stabilizerOn by remember { mutableStateOf(NetworkStabilizer.manualOn) }
     var wifiLockHeld by remember { mutableStateOf(NetworkStabilizer.isWifiLockHeld()) }
+    var netGuardOn by remember { mutableStateOf(Prefs.netGuardActive) }
+    var wifiScanOff by remember { mutableStateOf(Prefs.wifiScanModified) }
     var autoNetOnLaunch by remember { mutableStateOf(Prefs.netStabilizerOnLaunch) }
     var dnsPreset by remember { mutableStateOf(PrivateDnsPreset.fromName(Prefs.privateDnsPreset)) }
     var dnsInfo by remember { mutableStateOf<String?>(null) }
     var busyNet by remember { mutableStateOf(false) }
+    var subTab by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(reloadKey) {
         loading = true
@@ -107,6 +113,8 @@ private fun GamesTabContent(
             sessionActive = Prefs.sessionActive
             sessionPkg = Prefs.sessionPackage
             wifiLockHeld = NetworkStabilizer.isWifiLockHeld()
+            netGuardOn = Prefs.netGuardActive
+            wifiScanOff = Prefs.wifiScanModified
             stabilizerOn = NetworkStabilizer.manualOn
             delay(1_000L)
         }
@@ -117,19 +125,24 @@ private fun GamesTabContent(
 
     val theme = LocalAppTheme.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SegmentedSubTabBar(
+            tabs = listOf(str.subLauncher, str.subNetwork),
+            selectedIndex = subTab,
+            accent = accent,
+            onSelect = { subTab = it }
+        )
 
         // ---------------------------------------------------------------- Active session banner
         if (sessionActive) {
             CyberCard(borderColor = EmeraldNeon.copy(alpha = 0.55f), accentGlow = EmeraldNeon) {
                 SectionTitle(
-                    if (isId) "SESI GAME AKTIF" else "GAME SESSION ACTIVE",
+                    str.activeSessionTitle,
                     sessionPkg.substringAfterLast('.').uppercase(),
                     EmeraldNeon,
                     iconType = "bolt"
                 )
                 Text(
-                    if (isId) "Tweak sementara dipulihkan otomatis saat kamu keluar dari game. Bisa juga dipulihkan manual sekarang."
-                    else "Temporary tweaks are restored automatically when you leave the game. You can also restore them now.",
+                    str.activeSessionDesc,
                     color = TextSecondary,
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp
@@ -150,7 +163,7 @@ private fun GamesTabContent(
                     border = BorderStroke(1.dp, EmeraldNeon.copy(alpha = 0.55f))
                 ) {
                     Text(
-                        if (isId) "Akhiri Sesi & Pulihkan" else "End Session & Restore",
+                        str.endSessionRestore,
                         color = EmeraldNeon,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
@@ -159,31 +172,26 @@ private fun GamesTabContent(
             }
         }
 
+        if (subTab == 1) {
         // ---------------------------------------------------------------- Network Stabilizer
         val netActive = stabilizerOn || sessionActive
         val netBtnBg by animateColorAsState(
-            targetValue = if (stabilizerOn) theme.surfaceElevated else CyberCyan,
+            targetValue = if (stabilizerOn) theme.surfaceElevated else accent,
             animationSpec = tween(180, easing = FastOutSlowInEasing),
             label = "net_btn_bg"
         )
         CyberCard(
-            borderColor = if (netActive) EmeraldNeon.copy(alpha = 0.45f) else CyberCyan.copy(alpha = 0.35f),
-            accentGlow = if (netActive) EmeraldNeon else CyberCyan
+            borderColor = if (netActive) EmeraldNeon.copy(alpha = 0.45f) else theme.borderSubtle,
+            accentGlow = if (netActive) EmeraldNeon else accent
         ) {
             SectionTitle(
-                "NETWORK STABILIZER",
-                if (netActive) (if (isId) "AKTIF" else "ACTIVE") else (if (isId) "SIAGA" else "IDLE"),
-                if (netActive) EmeraldNeon else CyberCyan,
+                str.netStabilizerTitle,
+                if (netActive) str.statusActive else str.statusIdle,
+                if (netActive) EmeraldNeon else accent,
                 iconType = "wifi"
             )
             Text(
-                if (isId) {
-                    "Mengurangi lonjakan ping & jitter dengan mengunci Wi-Fi Low-Latency, mematikan scan Wi-Fi latar belakang, dan membatasi data latar belakang aplikasi lain (Wi-Fi & 4G/5G). " +
-                        "Ini TIDAK mengubah rute dasar ISP dan tidak menguatkan sinyal yang lemah."
-                } else {
-                    "Reduces ping spikes & jitter by locking Wi-Fi Low-Latency, turning off background Wi-Fi scans, and blocking other apps' background data (Wi-Fi & 4G/5G). " +
-                        "It does NOT change your ISP's base routing or boost a weak signal."
-                },
+                str.netStabilizerDesc,
                 color = TextSecondary,
                 fontSize = 11.5.sp,
                 lineHeight = 16.sp
@@ -191,14 +199,13 @@ private fun GamesTabContent(
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 StatusDotPill("Wi-Fi Lock", if (wifiLockHeld) EmeraldNeon else TextSecondary, pulsing = wifiLockHeld)
-                StatusDotPill("BG Guard", if (Prefs.netGuardActive) EmeraldNeon else TextSecondary, pulsing = Prefs.netGuardActive)
-                StatusDotPill("Scan OFF", if (Prefs.wifiScanModified) EmeraldNeon else TextSecondary)
+                StatusDotPill("BG Guard", if (netGuardOn) EmeraldNeon else TextSecondary, pulsing = netGuardOn)
+                StatusDotPill("Scan OFF", if (wifiScanOff) EmeraldNeon else TextSecondary)
             }
             if (!shizukuReady) {
                 Spacer(Modifier.height(7.dp))
                 Text(
-                    if (isId) "Shizuku belum aktif: hanya Wi-Fi Low-Latency Lock yang bisa dipakai."
-                    else "Shizuku is off: only the Wi-Fi Low-Latency Lock is available.",
+                    str.shizukuOffNetHint,
                     color = AmberVolt,
                     fontSize = 11.sp
                 )
@@ -210,17 +217,27 @@ private fun GamesTabContent(
                     busyNet = true
                     scope.launch {
                         val turnOn = !stabilizerOn
-                        withContext(Dispatchers.IO) {
+                        val restoreOk = withContext(Dispatchers.IO) {
                             if (turnOn) {
                                 NetworkStabilizer.manualOn = true
                                 NetworkStabilizer.activate(context, Prefs.lastGamePackage.ifBlank { null })
+                                true
                             } else {
-                                NetworkStabilizer.deactivate()
-                                NetworkStabilizer.manualOn = false
+                                val ok = NetworkStabilizer.deactivate()
+                                if (ok) NetworkStabilizer.manualOn = false
+                                ok
                             }
                         }
                         stabilizerOn = NetworkStabilizer.manualOn
                         wifiLockHeld = NetworkStabilizer.isWifiLockHeld()
+                        netGuardOn = Prefs.netGuardActive
+                        wifiScanOff = Prefs.wifiScanModified
+                        if (!turnOn && !restoreOk) {
+                            toast(
+                                "Shizuku belum aktif — sebagian aturan jaringan belum bisa dipulihkan",
+                                "Shizuku inactive — some network tweaks are still pending restore"
+                            )
+                        }
                         busyNet = false
                     }
                 },
@@ -229,16 +246,15 @@ private fun GamesTabContent(
                 colors = ButtonDefaults.buttonColors(containerColor = netBtnBg)
             ) {
                 Text(
-                    if (stabilizerOn) (if (isId) "Matikan & Pulihkan" else "Turn Off & Restore")
-                    else (if (isId) "Aktifkan Sekarang" else "Activate Now"),
-                    color = if (stabilizerOn) TextPrimary else Color.Black,
+                    if (stabilizerOn) str.deactivateNow else str.activateNow,
+                    color = if (stabilizerOn) TextPrimary else contrastOn(accent),
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 12.5.sp
                 )
             }
             Spacer(Modifier.height(4.dp))
             ToggleRow(
-                if (isId) "Aktifkan otomatis saat Launch game" else "Auto-enable when launching a game",
+                str.autoEnableOnGame,
                 autoNetOnLaunch,
                 accent
             ) {
@@ -248,7 +264,7 @@ private fun GamesTabContent(
 
             Spacer(Modifier.height(8.dp))
             Text(
-                if (isId) "Private DNS (opsional, via Shizuku)" else "Private DNS (optional, via Shizuku)",
+                str.privateDnsLabel,
                 color = TextSecondary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
@@ -297,7 +313,7 @@ private fun GamesTabContent(
                 border = BorderStroke(1.dp, AmberVolt.copy(alpha = 0.42f))
             ) {
                 Text(
-                    if (isId) "Pulihkan DNS ke Otomatis" else "Restore DNS to Automatic",
+                    str.restoreDnsAuto,
                     color = AmberVolt,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold
@@ -305,17 +321,17 @@ private fun GamesTabContent(
             }
         }
 
+        } else {
         // ---------------------------------------------------------------- Games
         CyberCard {
             SectionTitle(
-                if (isId) "GAME LAUNCHER" else "GAME LAUNCHER",
+                str.gameLauncherTitle,
                 if (loading) "..." else "${games.size}",
                 accent,
                 iconType = "gamepad"
             )
             Text(
-                if (isId) "1-tap Mainkan: terapkan setting terbaik → Network Stabilizer → HUD → buka game. Setelah keluar game, semua tweak dipulihkan otomatis."
-                else "1-tap Launch: apply best settings → Network Stabilizer → HUD → open the game. When you leave the game, every tweak is restored automatically.",
+                str.gameLauncherDesc,
                 color = TextSecondary,
                 fontSize = 11.5.sp,
                 lineHeight = 16.sp
@@ -323,8 +339,7 @@ private fun GamesTabContent(
             if (!shizukuReady) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (isId) "Tanpa Shizuku: Game Mode, refresh rate, dan data guard dilewati; HUD & Wi-Fi Lock tetap jalan."
-                    else "Without Shizuku: Game Mode, refresh rate and data guard are skipped; HUD & Wi-Fi Lock still work.",
+                    str.gameLauncherNoShizuku,
                     color = AmberVolt,
                     fontSize = 11.sp
                 )
@@ -416,11 +431,12 @@ private fun GamesTabContent(
             border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
         ) {
             Text(
-                if (isId) "+ Tambah Game Manual" else "+ Add Game Manually",
+                if (isId) "+ Tambah Aplikasi / Game" else "+ Add App / Game",
                 color = accent,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.5.sp
             )
+        }
         }
     }
 
