@@ -2044,11 +2044,11 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     StatusDotPill(
-                                        label = if (shizukuBinderAlive) "Binder: OK" else "Binder: Off",
+                                        label = if (shizukuBinderAlive) str.shizukuBinderOk else str.shizukuBinderOff,
                                         color = if (shizukuBinderAlive) EmeraldNeon else TextSecondary
                                     )
                                     StatusDotPill(
-                                        label = if (shizukuConnected) "Perm: Granted" else "Perm: Needed",
+                                        label = if (shizukuConnected) str.shizukuPermOk else str.shizukuPermNeeded,
                                         color = if (shizukuConnected) EmeraldNeon else AmberVolt
                                     )
                                 }

@@ -91,10 +91,15 @@ class FramePulseWidgetProvider : AppWidgetProvider() {
         }
 
         fun requestPinWidget(context: Context): Boolean {
-            val mgr = AppWidgetManager.getInstance(context) ?: return false
+            val appCtx = context.applicationContext
+            val mgr = AppWidgetManager.getInstance(appCtx) ?: return false
             if (!mgr.isRequestPinAppWidgetSupported) return false
-            val provider = ComponentName(context, FramePulseWidgetProvider::class.java)
-            return runCatching { mgr.requestPinAppWidget(provider, null, null) }.getOrDefault(false)
+            val provider = ComponentName(appCtx, FramePulseWidgetProvider::class.java)
+            val previewViews = buildWidgetViews(appCtx, R.layout.widget_framepulse_medium, null)
+            val extras = Bundle().apply {
+                putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, previewViews)
+            }
+            return runCatching { mgr.requestPinAppWidget(provider, extras, null) }.getOrDefault(false)
         }
 
         private fun updateSingleWidget(
@@ -103,20 +108,30 @@ class FramePulseWidgetProvider : AppWidgetProvider() {
             widgetId: Int,
             overrideRunning: Boolean?
         ) {
-            Prefs.init(context)
-            val str = AppStrings.forLang()
             val opts = runCatching { mgr.getAppWidgetOptions(widgetId) }.getOrNull()
             val minW = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 160) ?: 160
-            val minH = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110) ?: 110
+            val minH = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 140) ?: 140
 
-            // Choose responsive layout for ANY user-chosen size (1x2, 2x1, 2x2, 3x2, 4x1, 4x2...)
+            // 5-tier responsive layout selection calibrated for One UI / Pixel / Xiaomi grids
             val layoutId = when {
-                minH < 92 -> R.layout.widget_framepulse_bar
-                minW < 118 -> R.layout.widget_framepulse_tall
-                minW < 235 -> R.layout.widget_framepulse_medium
+                minW < 125 && minH < 138 -> R.layout.widget_framepulse_mini
+                minW < 125 -> R.layout.widget_framepulse_tall
+                minH < 130 -> R.layout.widget_framepulse_bar
+                minW < 240 -> R.layout.widget_framepulse_medium
                 else -> R.layout.widget_framepulse
             }
 
+            val views = buildWidgetViews(context, layoutId, overrideRunning)
+            mgr.updateAppWidget(widgetId, views)
+        }
+
+        private fun buildWidgetViews(
+            context: Context,
+            layoutId: Int,
+            overrideRunning: Boolean?
+        ): RemoteViews {
+            Prefs.init(context)
+            val str = AppStrings.forLang()
             val views = RemoteViews(context.packageName, layoutId)
             val running = overrideRunning ?: OverlayService.isRunning
             val latest = TelemetryHub.latest
@@ -142,12 +157,13 @@ class FramePulseWidgetProvider : AppWidgetProvider() {
                 val mi = ActivityManager.MemoryInfo()
                 am?.getMemoryInfo(mi)
                 if (mi.totalMem > 0L) {
-                    (((mi.totalMem - mi.availMem).toFloat() / mi.totalMem.toFloat()) * 100f).roundToInt().coerceIn(0, 100)
+                    (((mi.totalMem - mi.availMem).toFloat() / mi.totalMem.toFloat()) * 100f)
+                        .roundToInt()
+                        .coerceIn(0, 100)
                 } else 0
             }.getOrDefault(0)
             val ramText = if (ramPct > 0) "$ramPct%" else "—"
 
-            // Common status dot & HUD toggle button styling
             views.setImageViewResource(
                 R.id.widget_dot,
                 if (running) R.drawable.widget_dot_active else R.drawable.widget_dot_idle
@@ -159,6 +175,10 @@ class FramePulseWidgetProvider : AppWidgetProvider() {
             )
 
             when (layoutId) {
+                R.layout.widget_framepulse_mini -> {
+                    views.setTextViewText(R.id.widget_fps_value, fpsCombined)
+                    views.setTextViewText(R.id.widget_btn_hud, if (running) "Stop" else "HUD")
+                }
                 R.layout.widget_framepulse_tall -> {
                     views.setTextViewText(R.id.widget_fps_value, fpsVal)
                     views.setTextViewText(R.id.widget_fps_label, fpsUnit)
@@ -215,7 +235,7 @@ class FramePulseWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPi)
             }
 
-            mgr.updateAppWidget(widgetId, views)
+            return views
         }
     }
 }

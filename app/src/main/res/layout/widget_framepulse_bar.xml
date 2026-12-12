@@ -13,8 +13,8 @@
 
     <ImageView
         android:id="@+id/widget_dot"
-        android:layout_width="8dp"
-        android:layout_height="8dp"
+        android:layout_width="7dp"
+        android:layout_height="7dp"
         android:contentDescription="Status"
         android:src="@drawable/widget_dot_idle" />
 
@@ -32,6 +32,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:text="90 Hz"
             android:textColor="#F8FAFC"
@@ -42,7 +43,9 @@
             android:id="@+id/widget_sub_metrics"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
             android:ellipsize="end"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:text="35.0°C • RAM 62%"
             android:textColor="#94A3B8"
@@ -54,7 +57,8 @@
         android:layout_width="wrap_content"
         android:layout_height="32dp"
         android:background="@drawable/widget_btn_primary"
-        android:minWidth="68dp"
+        android:includeFontPadding="false"
+        android:minWidth="64dp"
         android:minHeight="0dp"
         android:paddingLeft="10dp"
         android:paddingRight="10dp"
