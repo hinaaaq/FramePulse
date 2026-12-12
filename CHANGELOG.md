@@ -1,22 +1,22 @@
 # Changelog
 
-## [1.4.0-beta.1] - 2026-12-12
+## [1.4.0] - 2026-12-12
 
 ### Added
-- **Resizable Home Screen Widget (`1×1` to `4×2`) & Liquid Glass Styles:** Adaptive 5-tier layouts (`mini`, `tall`, `bar`, `medium`, `full`) with selectable **Liquid Glass**, **Slate Dark**, and **Frosted Light** styles, live FPS/temp/RAM bar, and One UI pin preview support.
-- **Custom Home Screen Icon Shortcut with Interactive Cropper:** Pick any photo from gallery with EXIF rotation fix, adjust framing via pan/pinch/zoom slider (`512×512` PNG), customize label, and pin an adaptive Home Screen shortcut.
-- **Sub-tab Navigation:** Split Monitor, Apps/Games, and Setup into focused segmented sub-tabs to reduce vertical scroll density.
-- **Beta Pre-release Pipeline:** Added dedicated `beta.yml` GitHub Actions workflow targeting pre-releases only.
+- **Resizable Home Screen Widget (`1×1` to `4×2`) & 3 Live Styles:** Adaptive 5-tier widget layouts (`mini`, `tall`, `bar`, `medium`, `full`) responding to `onAppWidgetOptionsChanged`, with selectable **Liquid Glass**, **Slate Dark**, and **Frosted Light** styles, ripple feedback, live status indicator, RAM progress bar, and 1-tap HUD toggle.
+- **Custom Gallery App Icon with Interactive Cropper:** Choose any photo from gallery with automatic EXIF orientation correction, frame with pan/pinch/zoom slider (`512×512` OOM-safe PNG), customize the label, and pin an adaptive Home Screen shortcut while updating the in-app header logo.
+- **Sub-Tab Navigation:** Organized Monitor, Apps/Games, and Setup into focused segmented sub-tabs with smooth color transitions to reduce scroll density.
+- **Dedicated Beta CI Pipeline & Repo Templates:** Added `beta.yml` pre-release workflow, redesigned Slate Clean `docs/banner.svg`, and added GitHub Issue & PR templates.
 
 ### Changed
-- **Slate Clean Default Theme:** Updated default palette (`#0C0F14` / `#141820` / `#3B82F6`), balanced two-column card heights (`IntrinsicSize.Min`), refined vector iconography, and simplified UI copy for general-purpose use.
-- **Full 5-Language Localization:** Completed translation coverage across English, Indonesian, Japanese, Spanish, and Portuguese.
+- **Slate Clean Default UI:** Overhauled default palette (`#0C0F14` / `#141820` / `#3B82F6`), balanced two-column card heights (`IntrinsicSize.Min`), harmonized header/support accents, and refined vector iconography for general-purpose clarity.
+- **Full 5-Language Localization:** Completed end-to-end localization across English, Indonesian, Japanese, Spanish, and Portuguese (including Setup badges, What's New dialog, widgets, and custom icon tools).
 
 ### Fixed
-- **Widget & Overlay State Sync:** Resolved widget HUD toggle race condition, synced widget updates on `OverlayService` start/destroy and Quick Settings tile clicks, and added throttled 15s updates while active.
-- **Configuration Change State:** Preserved active tab and sub-tab selections across screen rotations via `rememberSaveable`.
-- **Core & Worker Hardening:** Fixed strict host validation, `ShizukuShell` edge cases, `NetworkStabilizer` restore paths, and Cloudflare Worker input/rate-limit checks.
-
+- **One UI Widget Pin Preview & Text Overlap:** Replaced theme-dependent `?android:attr/progressBarStyleHorizontal` with `@android:style/Widget.ProgressBar.Horizontal`, added `previewLayout` + `EXTRA_APPWIDGET_PREVIEW`, introduced `widget_framepulse_mini`, calibrated breakpoints, and enabled `includeFontPadding="false"`.
+- **Widget & Overlay State Synchronization:** Fixed HUD toggle race condition via optimistic state + `applicationContext` sticky broadcast, synced widgets on `OverlayService` start/destroy and Quick Settings tile clicks, and added throttled 15s updates while active.
+- **Launcher Icon Alias Cache Cleanup:** Removed legacy `<activity-alias>` entries that prevented launcher icon refreshes on One UI and restored the clean adaptive Slate icon directly on `MainActivity`.
+- **Rotation State & Core Hardening:** Preserved active tab/sub-tab selection across screen rotations (`rememberSaveable`), hardened `ShizukuShell`, `PingProbe`, `NetworkStabilizer` restore paths, Android 8–9 PNG export fallback, SemVer beta-to-stable update checks, and Cloudflare Worker leaderboard validation/rate limiting.
 
 ## [1.3.1] - 2026-12-04
 
