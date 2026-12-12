@@ -1,0 +1,221 @@
+package com.shin.framepulse
+
+import android.app.ActivityManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.hardware.display.DisplayManager
+import android.os.BatteryManager
+import android.os.Bundle
+import android.provider.Settings
+import android.view.Display
+import android.widget.RemoteViews
+import androidx.core.content.ContextCompat
+import java.util.Locale
+import kotlin.math.roundToInt
+
+class FramePulseWidgetProvider : AppWidgetProvider() {
+
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        for (widgetId in appWidgetIds) {
+            updateSingleWidget(context.applicationContext, appWidgetManager, widgetId, null)
+        }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        updateSingleWidget(context.applicationContext, appWidgetManager, appWidgetId, null)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        val appCtx = context.applicationContext
+        when (intent.action) {
+            ACTION_TOGGLE_HUD -> {
+                Prefs.init(appCtx)
+                if (!Settings.canDrawOverlays(appCtx)) {
+                    runCatching {
+                        appCtx.startActivity(
+                            Intent(appCtx, MainActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                        )
+                    }
+                    refreshAll(appCtx, overrideRunning = false)
+                } else if (OverlayService.isRunning) {
+                    runCatching { appCtx.stopService(Intent(appCtx, OverlayService::class.java)) }
+                    // Optimistic update avoids race before onDestroy runs
+                    refreshAll(appCtx, overrideRunning = false)
+                } else {
+                    val started = runCatching {
+                        ContextCompat.startForegroundService(
+                            appCtx,
+                            Intent(appCtx, OverlayService::class.java).apply {
+                                action = OverlayService.ACTION_START
+                            }
+                        )
+                        true
+                    }.getOrDefault(false)
+                    refreshAll(appCtx, overrideRunning = started)
+                }
+            }
+            ACTION_REFRESH -> {
+                refreshAll(appCtx, overrideRunning = null)
+            }
+        }
+    }
+
+    companion object {
+        const val ACTION_TOGGLE_HUD = "com.shin.framepulse.widget.ACTION_TOGGLE_HUD"
+        const val ACTION_REFRESH = "com.shin.framepulse.widget.ACTION_REFRESH"
+
+        fun refreshAll(context: Context, overrideRunning: Boolean? = null) {
+            val appCtx = context.applicationContext
+            val mgr = AppWidgetManager.getInstance(appCtx) ?: return
+            val cn = ComponentName(appCtx, FramePulseWidgetProvider::class.java)
+            val ids = runCatching { mgr.getAppWidgetIds(cn) }.getOrDefault(intArrayOf())
+            if (ids.isNotEmpty()) {
+                for (id in ids) {
+                    updateSingleWidget(appCtx, mgr, id, overrideRunning)
+                }
+            }
+        }
+
+        fun requestPinWidget(context: Context): Boolean {
+            val mgr = AppWidgetManager.getInstance(context) ?: return false
+            if (!mgr.isRequestPinAppWidgetSupported) return false
+            val provider = ComponentName(context, FramePulseWidgetProvider::class.java)
+            return runCatching { mgr.requestPinAppWidget(provider, null, null) }.getOrDefault(false)
+        }
+
+        private fun updateSingleWidget(
+            context: Context,
+            mgr: AppWidgetManager,
+            widgetId: Int,
+            overrideRunning: Boolean?
+        ) {
+            Prefs.init(context)
+            val str = AppStrings.forLang()
+            val opts = runCatching { mgr.getAppWidgetOptions(widgetId) }.getOrNull()
+            val minW = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 160) ?: 160
+            val minH = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110) ?: 110
+
+            // Choose responsive layout for ANY user-chosen size (1x2, 2x1, 2x2, 3x2, 4x1, 4x2...)
+            val layoutId = when {
+                minH < 92 -> R.layout.widget_framepulse_bar
+                minW < 118 -> R.layout.widget_framepulse_tall
+                minW < 235 -> R.layout.widget_framepulse_medium
+                else -> R.layout.widget_framepulse
+            }
+
+            val views = RemoteViews(context.packageName, layoutId)
+            val running = overrideRunning ?: OverlayService.isRunning
+            val latest = TelemetryHub.latest
+
+            val hz = runCatching {
+                val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+                dm?.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate?.roundToInt() ?: 60
+            }.getOrDefault(60)
+            val fpsVal = if (running && latest.fps > 0) "${latest.fps}" else "$hz"
+            val fpsUnit = if (running && latest.fps > 0) "FPS" else "Hz"
+            val fpsCombined = "$fpsVal $fpsUnit"
+
+            val tempC = runCatching {
+                val batt = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val raw = batt?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+                if (raw > 0) raw / 10f else latest.batteryTempC
+            }.getOrDefault(latest.batteryTempC)
+            val tempText = if (tempC > 0f) String.format(Locale.US, "%.1f°C", tempC) else "—"
+            val tempCompact = if (tempC > 0f) String.format(Locale.US, "%.0f°C", tempC) else "—"
+
+            val ramPct = runCatching {
+                val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                val mi = ActivityManager.MemoryInfo()
+                am?.getMemoryInfo(mi)
+                if (mi.totalMem > 0L) {
+                    (((mi.totalMem - mi.availMem).toFloat() / mi.totalMem.toFloat()) * 100f).roundToInt().coerceIn(0, 100)
+                } else 0
+            }.getOrDefault(0)
+            val ramText = if (ramPct > 0) "$ramPct%" else "—"
+
+            // Common status dot & HUD toggle button styling
+            views.setImageViewResource(
+                R.id.widget_dot,
+                if (running) R.drawable.widget_dot_active else R.drawable.widget_dot_idle
+            )
+            views.setInt(
+                R.id.widget_btn_hud,
+                "setBackgroundResource",
+                if (running) R.drawable.widget_btn_active else R.drawable.widget_btn_primary
+            )
+
+            when (layoutId) {
+                R.layout.widget_framepulse_tall -> {
+                    views.setTextViewText(R.id.widget_fps_value, fpsVal)
+                    views.setTextViewText(R.id.widget_fps_label, fpsUnit)
+                    views.setTextViewText(R.id.widget_temp_value, tempCompact)
+                    views.setTextViewText(R.id.widget_btn_hud, if (running) "Stop" else "HUD")
+                }
+                R.layout.widget_framepulse_bar -> {
+                    views.setTextViewText(R.id.widget_fps_value, fpsCombined)
+                    views.setTextViewText(R.id.widget_sub_metrics, "$tempText • RAM $ramText")
+                    views.setTextViewText(R.id.widget_btn_hud, if (running) str.stopHud else str.startHud)
+                }
+                R.layout.widget_framepulse_medium -> {
+                    views.setTextViewText(R.id.widget_status, if (running) str.statusActive else str.statusReady)
+                    views.setTextViewText(R.id.widget_fps_value, fpsCombined)
+                    views.setTextViewText(R.id.widget_sub_metrics, "$tempText • RAM $ramText")
+                    views.setProgressBar(R.id.widget_ram_progress, 100, ramPct, false)
+                    views.setTextViewText(R.id.widget_btn_hud, if (running) str.stopHud else str.startHud)
+                }
+                else -> {
+                    views.setTextViewText(R.id.widget_status, if (running) str.statusActive else str.statusReady)
+                    views.setTextViewText(R.id.widget_fps_value, fpsCombined)
+                    views.setTextViewText(R.id.widget_fps_label, if (running) "FPS" else str.displayLabel)
+                    views.setTextViewText(R.id.widget_temp_value, tempText)
+                    views.setTextViewText(R.id.widget_temp_label, str.thermalShortLabel)
+                    views.setTextViewText(R.id.widget_ram_value, ramText)
+                    views.setProgressBar(R.id.widget_ram_progress, 100, ramPct, false)
+                    views.setTextViewText(R.id.widget_btn_hud, if (running) str.stopHud else str.startHud)
+                    views.setTextViewText(R.id.widget_btn_refresh, str.widgetRefreshBtn)
+                }
+            }
+
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+
+            val openIntent = Intent(context, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            val openPi = PendingIntent.getActivity(context, 101, openIntent, flags)
+            views.setOnClickPendingIntent(R.id.widget_metrics_row, openPi)
+            if (layoutId == R.layout.widget_framepulse || layoutId == R.layout.widget_framepulse_medium) {
+                views.setOnClickPendingIntent(R.id.widget_title, openPi)
+            }
+
+            val toggleIntent = Intent(context, FramePulseWidgetProvider::class.java).apply {
+                action = ACTION_TOGGLE_HUD
+            }
+            val togglePi = PendingIntent.getBroadcast(context, 102, toggleIntent, flags)
+            views.setOnClickPendingIntent(R.id.widget_btn_hud, togglePi)
+
+            if (layoutId == R.layout.widget_framepulse) {
+                val refreshIntent = Intent(context, FramePulseWidgetProvider::class.java).apply {
+                    action = ACTION_REFRESH
+                }
+                val refreshPi = PendingIntent.getBroadcast(context, 103, refreshIntent, flags)
+                views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPi)
+            }
+
+            mgr.updateAppWidget(widgetId, views)
+        }
+    }
+}

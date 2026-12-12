@@ -52,6 +52,20 @@
             </intent-filter>
         </activity>
 
+        <receiver
+            android:name=".FramePulseWidgetProvider"
+            android:exported="true"
+            android:label="FramePulse Monitor">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.shin.framepulse.widget.ACTION_TOGGLE_HUD" />
+                <action android:name="com.shin.framepulse.widget.ACTION_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/framepulse_widget_info" />
+        </receiver>
+
         <activity
             android:name=".CrashActivity"
             android:exported="false"

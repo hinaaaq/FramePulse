@@ -69,6 +69,7 @@ class FramePulseTileService : TileService() {
             }
         }
         qsTile?.updateTile()
+        runCatching { FramePulseWidgetProvider.refreshAll(this) }
     }
 
     private fun syncTileState() {

@@ -141,6 +141,14 @@ class OverlayService : Service() {
         }
     }
 
+    private fun runOnWorker(block: () -> Unit): Boolean {
+        if (workerExecutor.isShutdown) return false
+        return runCatching {
+            workerExecutor.execute(block)
+            true
+        }.getOrDefault(false)
+    }
+
     private val updateRunnable = object : Runnable {
         override fun run() {
             if (!isRunning || activeInstance !== this@OverlayService) return
@@ -148,7 +156,7 @@ class OverlayService : Service() {
                 mainHandler.postDelayed(this, 100L)
                 return
             }
-            workerExecutor.execute {
+            val dispatched = runOnWorker {
                 try {
                     val data = monitor.collect()
                     lastTelemetry = data
@@ -156,6 +164,11 @@ class OverlayService : Service() {
                         if (isRunning && activeInstance === this@OverlayService) {
                             renderTelemetry(data)
                             maybeRefreshNotification(data)
+                            val nowMono = SystemClock.elapsedRealtime()
+                            if (nowMono - lastWidgetRefreshMs >= 15_000L) {
+                                lastWidgetRefreshMs = nowMono
+                                runCatching { FramePulseWidgetProvider.refreshAll(this@OverlayService) }
+                            }
                         }
                     }
                 } catch (_: Throwable) {
@@ -165,6 +178,9 @@ class OverlayService : Service() {
                         mainHandler.postDelayed(this, effectiveIntervalMs())
                     }
                 }
+            }
+            if (!dispatched) {
+                isCollecting.set(false)
             }
         }
     }
@@ -233,7 +249,7 @@ class OverlayService : Service() {
             }
             ACTION_QUICK_BOOST -> {
                 if (isRunning && activeInstance === this) {
-                    workerExecutor.execute {
+                    runOnWorker {
                         val res = GameBooster.runQuickBoost(this)
                         mainHandler.post {
                             Toast.makeText(this, "Boost: ${res.summaryMessage}", Toast.LENGTH_SHORT).show()
@@ -269,7 +285,8 @@ class OverlayService : Service() {
                 applyVisualConfig()
                 monitor.start()
                 syncQsTile()
-                workerExecutor.execute {
+                runCatching { FramePulseWidgetProvider.refreshAll(this) }
+                runOnWorker {
                     runCatching { ShizukuPerformanceTweaks.healLegacyDownscaleOverrides() }
                     if (Prefs.turboAutoBoost) {
                         runCatching { GameBooster.runQuickBoost(this) }
@@ -282,6 +299,10 @@ class OverlayService : Service() {
                     activeInstance = null
                     isRunning = false
                 }
+                rootContainer?.let {
+                    runCatching { if (it.isAttachedToWindow) windowManager.removeView(it) }
+                }
+                runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -293,7 +314,7 @@ class OverlayService : Service() {
         lastRenderedHash = 0
         applyVisualConfig()
         val v110Density = if (Prefs.layoutMode == Prefs.LAYOUT_MINI) HudDensityMode.COMPACT else HudDensityMode.DETAILED
-        workerExecutor.execute {
+        runOnWorker {
             runCatching { FramePulseV110Bridge(this).updateHudDensity(v110Density) }
         }
         lastTelemetry?.let { renderTelemetry(it) }
@@ -417,7 +438,7 @@ class OverlayService : Service() {
         }
 
         val boostBtn = makeActionChip("BST", COL_DOT_TRUE) {
-            workerExecutor.execute {
+            runOnWorker {
                 val res = GameBooster.runQuickBoost(this)
                 mainHandler.post {
                     Toast.makeText(this, "Boost: ${res.summaryMessage}", Toast.LENGTH_SHORT).show()
@@ -433,7 +454,7 @@ class OverlayService : Service() {
                 val summary = TelemetryHub.stopRecording()
                 if (summary != null) {
                     val gamePkg = GameBooster.resolveTargetGamePackage().substringAfterLast('.')
-                    workerExecutor.execute {
+                    runOnWorker {
                         runCatching {
                             FramePulseV110Bridge(this).recordCompletedSession(
                                 sessionId = "rec_${System.currentTimeMillis()}",
@@ -1079,6 +1100,7 @@ class OverlayService : Service() {
             isRunning = false
             isTouchLocked = false
             syncQsTile()
+            runCatching { FramePulseWidgetProvider.refreshAll(this, overrideRunning = false) }
             Thread {
                 try { GameBooster.shutdownSafely() } catch (_: Throwable) {}
                 // Restore temporary launcher session tweaks, while respecting manual Network Stabilizer toggle.
@@ -1151,7 +1173,13 @@ class OverlayService : Service() {
                 sessionSeenGame = true
                 sessionAwayScore = 0
             }
-            fg.isBlank() || fg in EXEMPT_SESSION_PKGS || fg.startsWith("com.android.systemui") -> {
+            fg.isBlank() -> {
+                // Without Shizuku foreground tracking, still auto-restore after idle timeout if user never stayed in-game
+                if (!monitor.isShizukuReady() && System.currentTimeMillis() - start > NEVER_OPENED_TIMEOUT_MS) {
+                    sessionAwayScore += 5
+                }
+            }
+            fg in EXEMPT_SESSION_PKGS || fg.startsWith("com.android.systemui") -> {
                 // Transient system UI, permission dialog, or FramePulse settings: never count away
             }
             else -> {
@@ -1168,7 +1196,7 @@ class OverlayService : Service() {
         }
         if (sessionAwayScore >= EXIT_AWAY_SCORE_THRESHOLD && sessionRestoring.compareAndSet(false, true)) {
             val stopHudAfter = Prefs.sessionStartedHud
-            workerExecutor.execute {
+            val okDispatched = runOnWorker {
                 val done = try { GameLauncher.restoreAll() } catch (_: Throwable) { false }
                 mainHandler.post {
                     sessionRestoring.set(false)
@@ -1191,10 +1219,14 @@ class OverlayService : Service() {
                     }
                 }
             }
+            if (!okDispatched) {
+                sessionRestoring.set(false)
+            }
         }
     }
 
     private var lastThermalWarnMs = 0L
+    private var lastWidgetRefreshMs = 0L
     private var thermalPulseToggle = false
     private var autoVisStarted = false
 
@@ -1236,8 +1268,8 @@ class OverlayService : Service() {
                 if (Prefs.thermalWarningEnabled && isHot) {
                     thermalPulseToggle = !thermalPulseToggle
                     rootContainer?.alpha = if (thermalPulseToggle) 0.74f else 1.0f
-                    val nowMs = System.currentTimeMillis()
-                    if (nowMs - lastThermalWarnMs > 60_000L) {
+                    val nowMs = SystemClock.elapsedRealtime()
+                    if (lastThermalWarnMs == 0L || nowMs - lastThermalWarnMs > 60_000L) {
                         lastThermalWarnMs = nowMs
                         val tStr = String.format(Locale.US, "%.1f", latest.batteryTempC)
                         val isId = AppStrings.resolveLangCode() == "id"
