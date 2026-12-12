@@ -1,0 +1,135 @@
+name: Build Beta APK
+
+on:
+  push:
+    branches: [ beta ]
+    tags:
+      - 'v*-beta*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Beta tag (e.g. v1.4.0-beta.1)'
+        required: true
+        default: 'v1.4.0-beta.1'
+      publish_prerelease:
+        description: 'Publish as GitHub pre-release'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  beta-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run Worker Tests
+        run: node backend/test_worker.mjs
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode Release Keystore
+        id: ks
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "has_ks=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_ks=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Beta APK
+        env:
+          KEYSTORE_FILE: ${{ steps.ks.outputs.has_ks == 'true' && format('{0}/release.jks', runner.temp) || '' }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleBeta --no-daemon --stacktrace
+
+      - name: Package APK & SHA-256
+        id: pkg
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG}"
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            SHORT_SHA=$(git rev-parse --short HEAD)
+            TAG="v1.4.0-beta.${SHORT_SHA}"
+          fi
+
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta(\.[a-zA-Z0-9]+)?$ ]]; then
+            echo "::error::Invalid beta tag format: $TAG"
+            exit 1
+          fi
+
+          APK_SRC="app/build/outputs/apk/beta/app-beta.apk"
+          APK_OUT="FramePulse-${TAG}.apk"
+          cp "$APK_SRC" "$APK_OUT"
+
+          SHA256=$(sha256sum "$APK_OUT" | awk '{print $1}')
+          echo "$SHA256  $APK_OUT" > SHA256SUMS.txt
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "apk=$APK_OUT" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Beta Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FramePulse-${{ steps.pkg.outputs.tag }}
+          path: |
+            ${{ steps.pkg.outputs.apk }}
+            SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Publish Pre-release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.event.inputs.publish_prerelease == 'true')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.pkg.outputs.tag }}
+          APK: ${{ steps.pkg.outputs.apk }}
+          SHA: ${{ steps.pkg.outputs.sha256 }}
+        run: |
+          {
+            echo "## FramePulse ${TAG}"
+            echo ""
+            echo "Pre-release build from the \`beta\` branch for testing."
+            echo ""
+            echo "### Checksum"
+            echo "- **SHA-256:** \`${SHA}\`"
+            echo "- **VirusTotal:** [Check file hash](https://www.virustotal.com/gui/file/${SHA})"
+          } > beta_notes.md
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --prerelease --notes-file beta_notes.md
+          else
+            gh release create "$TAG" "$APK" SHA256SUMS.txt \
+              --prerelease \
+              --title "FramePulse ${TAG}" \
+              --notes-file beta_notes.md
+          fi
+
+      - name: Cleanup Keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"

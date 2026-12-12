@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.4.0-beta.1] - 2026-12-12
+
+### Added
+- **Resizable Home Screen Widget (`1×2` to `4×2`):** Adaptive layouts (`tall`, `bar`, `medium`, `full`) responding to `onAppWidgetOptionsChanged`, showing live FPS, battery temperature, RAM usage bar, and 1-tap HUD toggle with ripple feedback.
+- **Custom Home Screen Icon Shortcut:** Pick any image directly from the gallery (`512×512` OOM-safe crop), customize the label, and pin an adaptive shortcut via `ShortcutManagerCompat`; also updates the in-app header icon.
+- **Sub-tab Navigation:** Split Monitor, Apps/Games, and Setup into focused segmented sub-tabs to reduce vertical scroll density.
+- **Beta Pre-release Pipeline:** Added dedicated `beta.yml` GitHub Actions workflow targeting pre-releases only.
+
+### Changed
+- **Slate Clean Default Theme:** Updated default palette (`#0C0F14` / `#141820` / `#3B82F6`), balanced two-column card heights (`IntrinsicSize.Min`), refined vector iconography, and simplified UI copy for general-purpose use.
+- **Full 5-Language Localization:** Completed translation coverage across English, Indonesian, Japanese, Spanish, and Portuguese.
+
+### Fixed
+- **Widget & Overlay State Sync:** Resolved widget HUD toggle race condition, synced widget updates on `OverlayService` start/destroy and Quick Settings tile clicks, and added throttled 15s updates while active.
+- **Configuration Change State:** Preserved active tab and sub-tab selections across screen rotations via `rememberSaveable`.
+- **Core & Worker Hardening:** Fixed strict host validation, `ShizukuShell` edge cases, `NetworkStabilizer` restore paths, and Cloudflare Worker input/rate-limit checks.
+
+
 ## [1.3.1] - 2026-12-04
 
 ### Fixed
