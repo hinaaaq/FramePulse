@@ -1,17 +1,19 @@
 name: Feature Request
-description: Usulkan fitur baru atau preset game untuk FramePulse
-title: "[Feature]: "
+description: Suggest a new capability or UI/UX improvement
 labels: ["enhancement"]
 body:
   - type: textarea
-    id: idea
+    id: problem
     attributes:
-      label: Fitur yang Diusulkan
-      description: Jelaskan fitur yang kamu inginkan dan manfaatnya.
+      label: Problem or Motivation
+      description: What workflow or pain point would this improve?
     validations:
       required: true
+
   - type: textarea
-    id: context
+    id: proposal
     attributes:
-      label: Detail Tambahan (Opsional)
-      placeholder: "Misal: nama paket game, referensi UI, atau kebutuhan sensor."
+      label: Proposed Solution
+      description: Describe how you envision this feature working.
+    validations:
+      required: true

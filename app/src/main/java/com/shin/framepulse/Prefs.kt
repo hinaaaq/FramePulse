@@ -350,4 +350,9 @@ object Prefs {
     var downscaleHealedVersion: Int
         get() = sp().getInt("downscale_healed_ver", 0)
         set(v) = sp().edit().putInt("downscale_healed_ver", v).apply()
+
+    /** 0 = Liquid Glass, 1 = Slate Dark, 2 = Frosted Light */
+    var widgetStyle: Int
+        get() = sp().getInt("widget_style", 0).coerceIn(0, 2)
+        set(v) = sp().edit().putInt("widget_style", v.coerceIn(0, 2)).apply()
 }

@@ -1,34 +1,44 @@
 name: Bug Report
-description: Laporkan bug, crash, atau kendala telemetri di perangkat kamu
-title: "[Bug]: "
+description: Report a crash, UI glitch, or telemetry issue in FramePulse
 labels: ["bug"]
 body:
-  - type: textarea
-    id: description
+  - type: input
+    id: version
     attributes:
-      label: Deskripsi Masalah
-      description: Jelaskan secara singkat apa yang terjadi.
+      label: FramePulse Version
+      placeholder: e.g. v1.4.0-beta.1
     validations:
       required: true
+
   - type: input
     id: device
     attributes:
-      label: Perangkat & Versi Android
-      placeholder: "Contoh: Samsung Galaxy A24, Android 16 (One UI)"
+      label: Device & Android Version
+      placeholder: e.g. Samsung Galaxy A24, Android 16 (One UI)
     validations:
       required: true
+
   - type: dropdown
-    id: tier
+    id: shizuku
     attributes:
-      label: Mode yang Dipakai
+      label: Shizuku Status
       options:
-        - Tier 1 (Standard - Tanpa Shizuku)
-        - Tier 2 (Shizuku Terhubung)
+        - Not installed / Standard Mode (Tier 1)
+        - Connected (Tier 2)
+        - Installed but permission denied
     validations:
       required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue and steps to reproduce it.
+    validations:
+      required: true
+
   - type: textarea
     id: logs
     attributes:
-      label: Diagnostics / Crash Log (Opsional)
-      description: Tempel hasil "Copy Log" atau "Copy SurfaceFlinger Info" dari tab Setup.
-      render: text
+      label: Screenshots or Crash Logs (optional)
+      description: Paste relevant crash logs or attach screenshots.

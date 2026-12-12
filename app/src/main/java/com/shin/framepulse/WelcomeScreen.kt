@@ -372,7 +372,7 @@ fun WelcomeOnboardingScreen(
                         ) {
                             Text(
                                 text = if (isId) {
-                                    "Catatan: Semua fitur HUD, tema, & Shizuku Tweaks 100% gratis tanpa login. Akun Google hanya opsional untuk Global Leaderboard."
+                                    "Catatan: Seluruh fitur HUD, tema, dan Shizuku Tweaks dapat digunakan tanpa login. Akun Google hanya opsional untuk Leaderboard."
                                 } else {
                                     "Note: All HUD telemetry, themes, & Shizuku tools work 100% free offline without login. Linking Google is only optional for the Global Leaderboard."
                                 },

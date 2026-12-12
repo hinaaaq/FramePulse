@@ -547,8 +547,8 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     Spacer(Modifier.width(6.dp))
                                     val isBetaBuild = currentAppVersion.contains("beta", ignoreCase = true)
                                     val badgeCol = when {
-                                        globalOwnerFlag -> AmberVolt
-                                        isBetaBuild -> AmberVolt
+                                        globalOwnerFlag -> activeAccent
+                                        isBetaBuild -> activeAccent
                                         else -> activeAccent
                                     }
                                     val badgeTxt = when {
@@ -1965,9 +1965,8 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
 
                         item {
                             val statusBadge = if (globalOwnerFlag) "OWNER" else str.proPriceBadge
-                            val statusColor = if (globalOwnerFlag) AmberVolt else EmeraldNeon
-                            CyberCard(borderColor = statusColor.copy(alpha = 0.5f), accentGlow = statusColor) {
-                                SectionTitle(str.proTitle, statusBadge, statusColor, iconType = "bolt")
+                            CyberCard {
+                                SectionTitle(str.proTitle, statusBadge, activeAccent, iconType = "bolt")
                                 Text(
                                     text = str.proSubtitle,
                                     color = TextSecondary,
@@ -1979,14 +1978,14 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     Spacer(Modifier.height(6.dp))
                                     Text(
                                         text = "${str.proGoogleConnected}: $linkedMail",
-                                        color = EmeraldNeon,
+                                        color = TextSecondary,
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Medium
                                     )
                                 }
                                 Spacer(Modifier.height(10.dp))
-                                Button(
+                                OutlinedButton(
                                     onClick = {
                                         runCatching {
                                             context.startActivity(
@@ -1997,12 +1996,12 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(11.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = AmberVolt)
+                                    border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.55f))
                                 ) {
                                     Text(
                                         text = str.proManageBtn,
-                                        color = Color.Black,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        color = activeAccent,
+                                        fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp
                                     )
                                 }
@@ -2080,8 +2079,22 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
 
                         item {
                             CyberCard {
-                                SectionTitle(str.widgetCardTitle, "1×2 – 4×2", activeAccent, iconType = "device")
+                                SectionTitle(str.widgetCardTitle, "1×1 – 4×2", activeAccent, iconType = "device")
                                 Text(text = str.widgetCardDesc, color = TextSecondary, fontSize = 12.sp, lineHeight = 16.5.sp)
+                                Spacer(Modifier.height(10.dp))
+                                var selectedWidgetStyle by remember { mutableIntStateOf(Prefs.widgetStyle) }
+                                Text(text = str.widgetStyleLabel, color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(6.dp))
+                                SegmentedSubTabBar(
+                                    tabs = listOf(str.widgetStyleGlass, str.widgetStyleDark, str.widgetStyleLight),
+                                    selectedIndex = selectedWidgetStyle,
+                                    accent = activeAccent,
+                                    onSelect = { styleIdx ->
+                                        selectedWidgetStyle = styleIdx
+                                        Prefs.widgetStyle = styleIdx
+                                        FramePulseWidgetProvider.refreshAll(context)
+                                    }
+                                )
                                 Spacer(Modifier.height(10.dp))
                                 Button(
                                     onClick = {

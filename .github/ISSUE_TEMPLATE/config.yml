@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Download Latest Stable Release
-    url: https://github.com/hinaaaq/FramePulse/releases/latest
-    about: Unduh APK stabil terbaru beserta checksum SHA-256 & tautan VirusTotal.
+  - name: Security Vulnerability
+    url: https://github.com/hinaaaq/FramePulse/security/advisories/new
+    about: Please report security issues privately instead of opening a public issue.

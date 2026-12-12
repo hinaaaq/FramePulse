@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Color
 import android.hardware.display.DisplayManager
 import android.os.BatteryManager
 import android.os.Bundle
@@ -132,6 +133,7 @@ class FramePulseWidgetProvider : AppWidgetProvider() {
         ): RemoteViews {
             Prefs.init(context)
             val str = AppStrings.forLang()
+            val style = Prefs.widgetStyle // 0 = Liquid Glass, 1 = Slate Dark, 2 = Frosted Light
             val views = RemoteViews(context.packageName, layoutId)
             val running = overrideRunning ?: OverlayService.isRunning
             val latest = TelemetryHub.latest
@@ -164,49 +166,107 @@ class FramePulseWidgetProvider : AppWidgetProvider() {
             }.getOrDefault(0)
             val ramText = if (ramPct > 0) "$ramPct%" else "—"
 
+            // Dynamic theme resources for Liquid Glass / Slate Dark / Frosted Light
+            val rootBgRes = when (style) {
+                0 -> R.drawable.widget_bg_glass
+                2 -> R.drawable.widget_bg_light
+                else -> R.drawable.widget_bg
+            }
+            val pillBgRes = when (style) {
+                0 -> R.drawable.widget_pill_glass
+                2 -> R.drawable.widget_pill_light
+                else -> R.drawable.widget_pill_bg
+            }
+            val btnHudBgRes = when {
+                style == 0 && running -> R.drawable.widget_btn_active_glass
+                style == 0 -> R.drawable.widget_btn_primary_glass
+                running -> R.drawable.widget_btn_active
+                else -> R.drawable.widget_btn_primary
+            }
+            val btnSecondaryBgRes = when (style) {
+                0 -> R.drawable.widget_btn_secondary_glass
+                2 -> R.drawable.widget_btn_secondary_light
+                else -> R.drawable.widget_btn_secondary
+            }
+
+            val primaryTextColor = if (style == 2) Color.parseColor("#0F172A") else Color.parseColor("#F8FAFC")
+            val secondaryTextColor = if (style == 2) Color.parseColor("#475569") else Color.parseColor("#CBD5E1")
+            val mutedTextColor = if (style == 2) Color.parseColor("#64748B") else Color.parseColor("#94A3B8")
+            val statusColor = when {
+                running && style == 2 -> Color.parseColor("#059669")
+                running -> Color.parseColor("#34D399")
+                style == 2 -> Color.parseColor("#2563EB")
+                else -> Color.parseColor("#60A5FA")
+            }
+
+            views.setInt(R.id.widget_root, "setBackgroundResource", rootBgRes)
             views.setImageViewResource(
                 R.id.widget_dot,
                 if (running) R.drawable.widget_dot_active else R.drawable.widget_dot_idle
             )
-            views.setInt(
-                R.id.widget_btn_hud,
-                "setBackgroundResource",
-                if (running) R.drawable.widget_btn_active else R.drawable.widget_btn_primary
-            )
+            views.setInt(R.id.widget_btn_hud, "setBackgroundResource", btnHudBgRes)
 
             when (layoutId) {
                 R.layout.widget_framepulse_mini -> {
                     views.setTextViewText(R.id.widget_fps_value, fpsCombined)
+                    views.setTextColor(R.id.widget_fps_value, primaryTextColor)
                     views.setTextViewText(R.id.widget_btn_hud, if (running) "Stop" else "HUD")
                 }
                 R.layout.widget_framepulse_tall -> {
                     views.setTextViewText(R.id.widget_fps_value, fpsVal)
+                    views.setTextColor(R.id.widget_fps_value, primaryTextColor)
                     views.setTextViewText(R.id.widget_fps_label, fpsUnit)
+                    views.setTextColor(R.id.widget_fps_label, mutedTextColor)
                     views.setTextViewText(R.id.widget_temp_value, tempCompact)
+                    views.setTextColor(R.id.widget_temp_value, secondaryTextColor)
                     views.setTextViewText(R.id.widget_btn_hud, if (running) "Stop" else "HUD")
                 }
                 R.layout.widget_framepulse_bar -> {
                     views.setTextViewText(R.id.widget_fps_value, fpsCombined)
+                    views.setTextColor(R.id.widget_fps_value, primaryTextColor)
                     views.setTextViewText(R.id.widget_sub_metrics, "$tempText • RAM $ramText")
+                    views.setTextColor(R.id.widget_sub_metrics, secondaryTextColor)
                     views.setTextViewText(R.id.widget_btn_hud, if (running) str.stopHud else str.startHud)
                 }
                 R.layout.widget_framepulse_medium -> {
+                    views.setTextColor(R.id.widget_title, primaryTextColor)
                     views.setTextViewText(R.id.widget_status, if (running) str.statusActive else str.statusReady)
+                    views.setTextColor(R.id.widget_status, statusColor)
                     views.setTextViewText(R.id.widget_fps_value, fpsCombined)
+                    views.setTextColor(R.id.widget_fps_value, primaryTextColor)
                     views.setTextViewText(R.id.widget_sub_metrics, "$tempText • RAM $ramText")
+                    views.setTextColor(R.id.widget_sub_metrics, secondaryTextColor)
                     views.setProgressBar(R.id.widget_ram_progress, 100, ramPct, false)
                     views.setTextViewText(R.id.widget_btn_hud, if (running) str.stopHud else str.startHud)
                 }
                 else -> {
+                    views.setTextColor(R.id.widget_title, primaryTextColor)
+                    views.setInt(R.id.widget_status, "setBackgroundResource", pillBgRes)
                     views.setTextViewText(R.id.widget_status, if (running) str.statusActive else str.statusReady)
+                    views.setTextColor(R.id.widget_status, statusColor)
+
+                    views.setInt(R.id.widget_tile_fps, "setBackgroundResource", pillBgRes)
+                    views.setInt(R.id.widget_tile_temp, "setBackgroundResource", pillBgRes)
+                    views.setInt(R.id.widget_tile_ram, "setBackgroundResource", pillBgRes)
+
                     views.setTextViewText(R.id.widget_fps_value, fpsCombined)
+                    views.setTextColor(R.id.widget_fps_value, primaryTextColor)
                     views.setTextViewText(R.id.widget_fps_label, if (running) "FPS" else str.displayLabel)
+                    views.setTextColor(R.id.widget_fps_label, mutedTextColor)
+
                     views.setTextViewText(R.id.widget_temp_value, tempText)
+                    views.setTextColor(R.id.widget_temp_value, primaryTextColor)
                     views.setTextViewText(R.id.widget_temp_label, str.thermalShortLabel)
+                    views.setTextColor(R.id.widget_temp_label, mutedTextColor)
+
                     views.setTextViewText(R.id.widget_ram_value, ramText)
+                    views.setTextColor(R.id.widget_ram_value, primaryTextColor)
                     views.setProgressBar(R.id.widget_ram_progress, 100, ramPct, false)
+
                     views.setTextViewText(R.id.widget_btn_hud, if (running) str.stopHud else str.startHud)
+                    views.setInt(R.id.widget_btn_refresh, "setBackgroundResource", btnSecondaryBgRes)
                     views.setTextViewText(R.id.widget_btn_refresh, str.widgetRefreshBtn)
+                    views.setTextColor(R.id.widget_btn_refresh, if (style == 2) primaryTextColor else Color.parseColor("#E2E8F0"))
                 }
             }
 

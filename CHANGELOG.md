@@ -3,8 +3,8 @@
 ## [1.4.0-beta.1] - 2026-12-12
 
 ### Added
-- **Resizable Home Screen Widget (`1×2` to `4×2`):** Adaptive layouts (`tall`, `bar`, `medium`, `full`) responding to `onAppWidgetOptionsChanged`, showing live FPS, battery temperature, RAM usage bar, and 1-tap HUD toggle with ripple feedback.
-- **Custom Home Screen Icon Shortcut:** Pick any image directly from the gallery (`512×512` OOM-safe crop), customize the label, and pin an adaptive shortcut via `ShortcutManagerCompat`; also updates the in-app header icon.
+- **Resizable Home Screen Widget (`1×1` to `4×2`) & Liquid Glass Styles:** Adaptive 5-tier layouts (`mini`, `tall`, `bar`, `medium`, `full`) with selectable **Liquid Glass**, **Slate Dark**, and **Frosted Light** styles, live FPS/temp/RAM bar, and One UI pin preview support.
+- **Custom Home Screen Icon Shortcut with Interactive Cropper:** Pick any photo from gallery with EXIF rotation fix, adjust framing via pan/pinch/zoom slider (`512×512` PNG), customize label, and pin an adaptive Home Screen shortcut.
 - **Sub-tab Navigation:** Split Monitor, Apps/Games, and Setup into focused segmented sub-tabs to reduce vertical scroll density.
 - **Beta Pre-release Pipeline:** Added dedicated `beta.yml` GitHub Actions workflow targeting pre-releases only.
 
