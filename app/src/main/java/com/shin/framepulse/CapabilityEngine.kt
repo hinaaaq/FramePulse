@@ -84,18 +84,16 @@ fun CapabilityStatusCard(
     caps: DeviceCapabilities,
     accent: Color,
     isId: Boolean = AppStrings.resolveLangCode() == "id",
+    str: AppLocaleStrings = AppStrings.forLang(),
     onOpenSetup: () -> Unit
 ) {
-    val tierColor = if (caps.shizukuGranted) EmeraldNeon else accent
-    CyberCard(
-        borderColor = tierColor.copy(alpha = 0.35f),
-        accentGlow = tierColor
-    ) {
+    val modeBadge = if (caps.shizukuGranted) str.modeFull else str.modeBasic
+    CyberCard {
         SectionTitle(
-            title = if (isId) "STATUS KEMAMPUAN PERANGKAT" else "DEVICE CAPABILITIES",
-            badge = caps.tierLabel,
-            accent = tierColor,
-            iconType = "cpu"
+            title = str.systemStatusTitle,
+            badge = modeBadge,
+            accent = accent,
+            iconType = "device"
         )
 
         Row(
@@ -103,44 +101,44 @@ fun CapabilityStatusCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             CapabilityBadgeItem(
-                label = "Android API ${caps.androidApiLevel}",
+                label = "Android ${Build.VERSION.RELEASE}",
                 active = caps.androidApiReady,
+                accent = accent,
                 modifier = Modifier.weight(1f)
             )
             CapabilityBadgeItem(
-                label = "Shizuku UID 2000",
+                label = str.shizukuAccessLabel,
                 active = caps.shizukuGranted,
+                accent = accent,
                 modifier = Modifier.weight(1f)
             )
         }
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             CapabilityBadgeItem(
-                label = "SurfaceFlinger",
+                label = str.trueFpsSensorLabel,
                 active = caps.surfaceFlingerReady,
+                accent = accent,
                 modifier = Modifier.weight(1f)
             )
             CapabilityBadgeItem(
-                label = "Game Mode HAL",
+                label = str.perfModeLabel,
                 active = caps.gameModeReady,
+                accent = accent,
                 modifier = Modifier.weight(1f)
             )
         }
 
         if (!caps.shizukuGranted) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(9.dp))
             Text(
-                text = if (isId) {
-                    "Hubungkan Shizuku di tab Setup untuk mengaktifkan Tier 2 (True FPS SurfaceFlinger & Game Mode) →"
-                } else {
-                    "Connect Shizuku in the Setup tab to unlock Tier 2 (True SurfaceFlinger FPS & Game Mode) →"
-                },
+                text = str.enableShizukuHint,
                 color = TextSecondary,
-                fontSize = 10.5.sp,
-                lineHeight = 14.sp,
+                fontSize = 11.sp,
+                lineHeight = 15.5.sp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
@@ -155,18 +153,19 @@ fun CapabilityStatusCard(
 private fun CapabilityBadgeItem(
     label: String,
     active: Boolean,
+    accent: Color = EmeraldNeon,
     modifier: Modifier = Modifier
 ) {
     val theme = LocalAppTheme.current
-    val color = if (active) EmeraldNeon else TextMuted
+    val color = if (active) accent else TextMuted
     val symbol = if (active) "✓" else "—"
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(if (active) EmeraldNeon.copy(alpha = 0.10f) else theme.bgDark.copy(alpha = 0.72f))
+            .background(if (active) accent.copy(alpha = 0.09f) else theme.bgDark.copy(alpha = 0.65f))
             .border(
                 width = 1.dp,
-                color = if (active) EmeraldNeon.copy(alpha = 0.35f) else theme.borderSubtle,
+                color = if (active) accent.copy(alpha = 0.30f) else theme.borderSubtle,
                 shape = RoundedCornerShape(10.dp)
             )
             .padding(horizontal = 10.dp, vertical = 8.dp),

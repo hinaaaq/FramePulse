@@ -193,7 +193,22 @@ object NetworkStabilizer {
     }
 
     private fun enableBackgroundGuard(context: Context, gamePackage: String?): Boolean {
-        if (Prefs.netGuardActive) return true
+        if (Prefs.netGuardActive) {
+            val gameUid = uidOf(context, gamePackage)
+            if (gameUid >= MIN_APP_UID) {
+                val currentAdded = Prefs.netGuardAddedUids.split(',')
+                    .mapNotNull { it.trim().toIntOrNull() }
+                    .toMutableSet()
+                val whitelist = readWhitelist() ?: emptySet()
+                if (gameUid !in whitelist) {
+                    if (ShizukuShell.exec("cmd netpolicy add restrict-background-whitelist $gameUid", 6_000L).first) {
+                        currentAdded.add(gameUid)
+                        Prefs.netGuardAddedUids = currentAdded.joinToString(",")
+                    }
+                }
+            }
+            return true
+        }
         val prev = readRestrictBackground() ?: return false
         val whitelist = readWhitelist() ?: emptySet()
         val wanted = listOf(uidOf(context, gamePackage), context.applicationInfo.uid)
@@ -307,15 +322,23 @@ object PingProbe {
     }
 
     private suspend fun loop() {
-        while (scope.isActive && SystemClock.elapsedRealtime() - lastRequestMs < IDLE_STOP_MS) {
-            record(measureOnce())
-            delay(INTERVAL_MS)
-        }
-        synchronized(this) {
-            samples.clear()
-            pingMs = -1
-            jitterMs = -1
-            job = null
+        while (scope.isActive) {
+            while (scope.isActive && SystemClock.elapsedRealtime() - lastRequestMs < IDLE_STOP_MS) {
+                record(measureOnce())
+                delay(INTERVAL_MS)
+            }
+            val shouldStop = synchronized(this) {
+                if (SystemClock.elapsedRealtime() - lastRequestMs < IDLE_STOP_MS && scope.isActive) {
+                    false
+                } else {
+                    samples.clear()
+                    pingMs = -1
+                    jitterMs = -1
+                    job = null
+                    true
+                }
+            }
+            if (shouldStop) break
         }
     }
 

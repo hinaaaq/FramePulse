@@ -9,6 +9,8 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Unified, injection-safe, deadlock-free Shizuku shell runner.
@@ -104,11 +106,11 @@ object ShizukuShell {
         if (!isReady()) {
             return false to if (isId()) "Shizuku belum aktif atau izin belum diberikan" else "Shizuku is not active or permission not granted"
         }
-        var proc: Process? = null
-        var timedOut = false
+        val procRef = AtomicReference<Process?>(null)
+        val timedOut = AtomicBoolean(false)
         val timer = watchdog.schedule({
-            timedOut = true
-            runCatching { proc?.destroy() }
+            timedOut.set(true)
+            runCatching { procRef.get()?.destroyForcibly() }
         }, timeoutMs.coerceAtLeast(1_000L), TimeUnit.MILLISECONDS)
 
         return try {
@@ -118,7 +120,10 @@ object ShizukuShell {
                 null,
                 null
             ) as Process
-            proc = p
+            procRef.set(p)
+            if (timedOut.get()) {
+                runCatching { p.destroyForcibly() }
+            }
             runCatching { p.outputStream.close() }
 
             val sb = StringBuilder()
@@ -132,7 +137,7 @@ object ShizukuShell {
                 }
             }
             val code = p.waitFor()
-            if (timedOut) {
+            if (timedOut.get()) {
                 false to if (isId()) "Perintah Shizuku melewati batas waktu" else "Shizuku command timed out"
             } else {
                 (code == 0) to sb.toString().trim()
@@ -144,7 +149,7 @@ object ShizukuShell {
             }
         } finally {
             timer.cancel(false)
-            runCatching { proc?.destroy() }
+            runCatching { procRef.get()?.destroyForcibly() }
         }
     }
 }

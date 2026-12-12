@@ -336,6 +336,7 @@ class SystemMonitor(private val context: Context) {
     private val rollingFrameTimesMs = ArrayDeque<Float>(240)
     private val pkgRegex = Regex("""\b([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)/""")
     private val firstIntRegex = Regex("""(\d+)""")
+    private val whitespaceRegex = Regex("\\s+")
 
     private var lastCpuQueryMs = 0L
     private var cachedCpuLoad = 0
@@ -499,7 +500,7 @@ class SystemMonitor(private val context: Context) {
         val reader = shellReader ?: return emptyList()
         val sentinel = "__FP_END_${cmdSeq.incrementAndGet()}_${SystemClock.elapsedRealtimeNanos()}__"
         val timer = shellWatchdog.schedule({
-            runCatching { proc.destroy() }
+            runCatching { proc.destroyForcibly() }
         }, 3_500L, TimeUnit.MILLISECONDS)
 
         return try {
@@ -919,7 +920,7 @@ class SystemMonitor(private val context: Context) {
     }
 
     private fun parseProcStatLine(line: String): Int? {
-        val toks = line.trim().split(Regex("\\s+"))
+        val toks = line.trim().split(whitespaceRegex)
         if (toks.size < 5 || !toks[0].startsWith("cpu")) return null
         val user = toks[1].toLongOrNull() ?: return null
         val nice = toks[2].toLongOrNull() ?: return null
@@ -1060,7 +1061,7 @@ class SystemMonitor(private val context: Context) {
                 "m=\$(cat /sys/devices/system/cpu/cpu\$i/cpufreq/cpuinfo_max_freq 2>/dev/null); " +
                 "[ -n \"\$c\" ] && echo \"\$i \$c \${n:-0} \${m:-1}\"; done"
             for (line in runShellCmd(cmd)) {
-                val p = line.trim().split(Regex("\\s+"))
+                val p = line.trim().split(whitespaceRegex)
                 if (p.size >= 4) {
                     val idx = p[0].toIntOrNull() ?: continue
                     val cur = p[1].toLongOrNull() ?: continue

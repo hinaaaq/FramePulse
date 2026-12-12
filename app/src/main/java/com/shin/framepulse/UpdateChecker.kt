@@ -167,8 +167,10 @@ object UpdateChecker {
     }
 
     private fun isNewerVersion(latest: String, current: String): Boolean {
-        val latestCore = latest.substringBefore("-").substringBefore("+")
-        val currentCore = current.substringBefore("-").substringBefore("+")
+        val latestNoBuild = latest.substringBefore("+")
+        val currentNoBuild = current.substringBefore("+")
+        val latestCore = latestNoBuild.substringBefore("-")
+        val currentCore = currentNoBuild.substringBefore("-")
         val lParts = latestCore.split(".").map { it.filter { c -> c.isDigit() }.toIntOrNull() ?: 0 }
         val cParts = currentCore.split(".").map { it.filter { c -> c.isDigit() }.toIntOrNull() ?: 0 }
         val maxLen = maxOf(lParts.size, cParts.size)
@@ -177,6 +179,22 @@ object UpdateChecker {
             val c = cParts.getOrElse(i) { 0 }
             if (l > c) return true
             if (l < c) return false
+        }
+        val latestPre = latestNoBuild.substringAfter("-", "")
+        val currentPre = currentNoBuild.substringAfter("-", "")
+        if (latestPre.isEmpty() && currentPre.isNotEmpty()) return true
+        if (latestPre.isNotEmpty() && currentPre.isEmpty()) return false
+        if (latestPre.isEmpty() && currentPre.isEmpty()) return false
+        val lPre = latestPre.split(".")
+        val cPre = currentPre.split(".")
+        val maxPre = maxOf(lPre.size, cPre.size)
+        for (i in 0 until maxPre) {
+            val lp = lPre.getOrNull(i) ?: return false
+            val cp = cPre.getOrNull(i) ?: return true
+            val lNum = lp.toIntOrNull()
+            val cNum = cp.toIntOrNull()
+            val cmp = if (lNum != null && cNum != null) lNum.compareTo(cNum) else lp.compareTo(cp, ignoreCase = true)
+            if (cmp != 0) return cmp > 0
         }
         return false
     }

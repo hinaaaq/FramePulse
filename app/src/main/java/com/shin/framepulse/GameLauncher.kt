@@ -109,7 +109,7 @@ object GameLauncher {
 
     fun supportedRefreshRates(context: Context): List<Int> = runCatching {
         val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-        val d = dm.getDisplay(Display.DEFAULT_DISPLAY)
+        val d = dm.getDisplay(Display.DEFAULT_DISPLAY) ?: return@runCatching emptyList()
         d.supportedModes.map { it.refreshRate.roundToInt() }.filter { it >= 24 }.distinct().sorted()
     }.getOrDefault(emptyList())
 
@@ -247,8 +247,8 @@ object GameLauncher {
 
         if (Prefs.sessionHzModified) {
             if (ShizukuShell.isReady()) {
-                ShizukuPerformanceTweaks.applyRefreshRateLock(Prefs.sessionPrevLockedHz)
-                Prefs.sessionHzModified = false
+                val (hzOk, _) = ShizukuPerformanceTweaks.applyRefreshRateLockResult(Prefs.sessionPrevLockedHz)
+                if (hzOk) Prefs.sessionHzModified = false else complete = false
             } else complete = false
         }
 

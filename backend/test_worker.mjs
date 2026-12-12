@@ -1,3 +1,5 @@
+import { webcrypto } from "node:crypto";
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
 import assert from "node:assert/strict";
 import worker from "./cloudflare_worker.js";
 
@@ -21,6 +23,13 @@ async function sha256Hex(str) {
 async function runTests() {
   const kv = new MockKV();
   const env = { LICENSES: kv };
+
+  // 0. Missing KV binding returns clean 503 instead of crashing
+  {
+    const noKvTop = await worker.fetch(new Request("https://api.example.com/api/leaderboard/top"), {});
+    assert.equal(noKvTop.status, 503);
+    assert.equal(noKvTop.headers.get("X-Content-Type-Options"), "nosniff");
+  }
 
   // 1. Payment / license endpoints are gone: everything non-leaderboard returns the plain health JSON
   for (const p of ["/api/check", "/license/activate", "/webhook/midtrans", "/webhook/tako", "/webhook/gumroad", "/webhook/kofi"]) {
@@ -53,6 +62,7 @@ async function runTests() {
       env
     );
     assert.equal(badRes.status, 403, "Invalid anti-cheat proof must be rejected");
+    assert.equal(badRes.headers.get("Cache-Control"), "no-store");
 
     const shortEmail = "short@example.com";
     const shortProof = await sha256Hex(`fp-ac-v1:${shortEmail}:samsung SM-A245F:Valorant Mobile:90:85:38:10:SF`);
@@ -92,7 +102,20 @@ async function runTests() {
     assert.equal(okJson.entries[0].source, "SF", "source must be stored and returned");
     assert.equal(okJson.entries[0].ownerTag, undefined, "Internal ownerTag must not leak in public response");
 
-    // Griefing attempt: another user tries to overwrite LegitA24 with 12 FPS
+    // Immediate duplicate submission by same account must be rate-limited
+    const floodRes = await worker.fetch(
+      new Request("https://api.example.com/api/leaderboard/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email, nickname: "LegitA24", device, game, avgFps, onePctLow, tempC, durationSec, source, proof
+        })
+      }),
+      env
+    );
+    assert.equal(floodRes.status, 429, "Rapid duplicate submission must be rate-limited");
+
+    // Griefing attempt: another user tries to overwrite LegitA24 (including case-variant legita24)
     const griefEmail = "troll@example.com";
     const griefProof = await sha256Hex(`fp-ac-v1:${griefEmail}:${device}:${game}:12:10:60:20:STD`);
     const griefRes = await worker.fetch(
@@ -100,13 +123,13 @@ async function runTests() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: griefEmail, nickname: "LegitA24", device, game,
+          email: griefEmail, nickname: "legita24", device, game,
           avgFps: 12, onePctLow: 10, tempC: 60, durationSec: 20, source: "STD", proof: griefProof
         })
       }),
       env
     );
-    assert.equal(griefRes.status, 409, "Unrelated user must not overwrite higher score with same nickname");
+    assert.equal(griefRes.status, 409, "Case-variant nickname hijack must be rejected");
 
     // Even a HIGHER score from another account must not hijack someone else's nickname
     const hijackProof = await sha256Hex(`fp-ac-v1:${griefEmail}:${device}:${game}:140:130:30:60:SF`);
@@ -139,7 +162,7 @@ async function runTests() {
     assert.equal(top.entries[0].isPro, undefined);
   }
 
-  console.log("ALL 100% FREE LEADERBOARD WORKER TESTS PASSED!");
+  console.log("All worker tests passed.");
 }
 
 runTests();

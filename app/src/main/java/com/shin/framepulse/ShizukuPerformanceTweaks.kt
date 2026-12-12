@@ -77,7 +77,9 @@ object ShizukuPerformanceTweaks {
         }
     }
 
-    fun applyRefreshRateLock(hz: Int): String {
+    fun applyRefreshRateLock(hz: Int): String = applyRefreshRateLockResult(hz).second
+
+    fun applyRefreshRateLockResult(hz: Int): Pair<Boolean, String> {
         val safeHz = hz.coerceIn(0, 240)
         val cmd = if (safeHz <= 0) {
             "settings delete system min_refresh_rate >/dev/null 2>&1; settings delete system peak_refresh_rate >/dev/null 2>&1; true"
@@ -87,15 +89,17 @@ object ShizukuPerformanceTweaks {
         val (ok, err) = ShizukuShell.exec(cmd)
         return if (ok) {
             Prefs.lockedRefreshRateHz = safeHz
-            if (safeHz <= 0) {
+            val msg = if (safeHz <= 0) {
                 if (isId()) "Refresh Rate dikembalikan ke Auto" else "Refresh Rate reset to Auto"
             } else {
                 if (isId()) "Refresh Rate dikunci ke ${safeHz}Hz" else "Refresh Rate locked to ${safeHz}Hz"
             }
+            true to msg
         } else {
             val fallback = if (isId()) "Cek izin Shizuku" else "Check Shizuku permission"
-            if (isId()) "Gagal atur Refresh Rate: ${err.ifBlank { fallback }.take(80)}"
+            val msg = if (isId()) "Gagal atur Refresh Rate: ${err.ifBlank { fallback }.take(80)}"
             else "Failed to set Refresh Rate: ${err.ifBlank { fallback }.take(80)}"
+            false to msg
         }
     }
 

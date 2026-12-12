@@ -193,29 +193,36 @@ object BenchmarkExporter {
             canvas.drawText("github.com/hinaaaq/FramePulse", 60f, 592f, footerPaint)
 
             val fileName = "FramePulse_Card_${System.currentTimeMillis()}.png"
-            val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
-                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
                     put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/FramePulse")
                     put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
-            }
-            val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                ?: return@runCatching null
-            val ok = context.contentResolver.openOutputStream(uri)?.use { os ->
-                created.compress(Bitmap.CompressFormat.PNG, 100, os)
-            } ?: false
-            if (!ok) {
-                runCatching { context.contentResolver.delete(uri, null, null) }
-                return@runCatching null
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: return@runCatching null
+                val ok = context.contentResolver.openOutputStream(uri)?.use { os ->
+                    created.compress(Bitmap.CompressFormat.PNG, 100, os)
+                } ?: false
+                if (!ok) {
+                    runCatching { context.contentResolver.delete(uri, null, null) }
+                    return@runCatching null
+                }
                 values.clear()
                 values.put(MediaStore.Images.Media.IS_PENDING, 0)
                 context.contentResolver.update(uri, values, null, null)
+                "Pictures/FramePulse/$fileName"
+            } else {
+                val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir
+                val dir = File(baseDir, "FramePulse").apply { mkdirs() }
+                val file = File(dir, fileName)
+                val ok = FileOutputStream(file).use { os ->
+                    created.compress(Bitmap.CompressFormat.PNG, 100, os)
+                }
+                if (!ok) return@runCatching null
+                file.absolutePath
             }
-            "Pictures/FramePulse/$fileName"
         }.also {
             runCatching { bmp?.recycle() }
         }.getOrNull()

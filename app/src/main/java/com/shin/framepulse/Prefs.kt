@@ -37,9 +37,13 @@ object Prefs {
 
     fun init(context: Context) {
         if (cachedSp == null || crashLogFile == null) {
-            val ctx = context.applicationContext
-            cachedSp = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            crashLogFile = File(ctx.filesDir, CRASH_FILE_NAME)
+            synchronized(this) {
+                if (cachedSp == null || crashLogFile == null) {
+                    val ctx = context.applicationContext
+                    cachedSp = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                    crashLogFile = File(ctx.filesDir, CRASH_FILE_NAME)
+                }
+            }
         }
     }
 

@@ -9,6 +9,7 @@
 
 const MIN_BENCHMARK_SECONDS = 15;
 const MAX_BENCHMARK_SECONDS = 3600;
+const SUBMIT_COOLDOWN_MS = 30_000;
 const EMAIL_STRICT_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 const OWNER_EMAIL_HASHES = new Set([
   "2b62710c0372adb002ffd2ce7004db2e41785da7bf8c7cf5df2d9908e68a5dc8",
@@ -41,14 +42,17 @@ async function isOwnerEmail(email) {
   return OWNER_EMAIL_HASHES.has(hex);
 }
 
-function jsonResp(obj, status = 200) {
+function jsonResp(obj, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(obj), {
     status,
     headers: {
-      "Content-Type": "application/json",
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization"
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      ...extraHeaders
     }
   });
 }
@@ -64,20 +68,26 @@ export default {
 
     // --- GLOBAL LEADERBOARD (TOP 50 + SERVER-VERIFIED BENCHMARK PROOF) ---
     if (path === "/api/leaderboard/top" && request.method === "GET") {
+      if (!env || !env.LICENSES) {
+        return jsonResp({ ok: false, error: "storage_unavailable" }, 503);
+      }
       const list = (await env.LICENSES.get("leaderboard:global", "json")) || [];
       const sanitized = list.slice(0, 30).map(({ ownerTag, ...pub }) => pub);
-      return jsonResp({ ok: true, entries: sanitized });
+      return jsonResp({ ok: true, entries: sanitized }, 200, { "Cache-Control": "public, max-age=15" });
     }
 
     if (path === "/api/leaderboard/submit" && request.method === "POST") {
+      if (!env || !env.LICENSES) {
+        return jsonResp({ ok: false, error: "storage_unavailable" }, 503, { "Cache-Control": "no-store" });
+      }
       const rawText = await request.text().catch(() => "");
       if (rawText.length > 4096) {
-        return jsonResp({ ok: false, error: "payload_too_large" }, 413);
+        return jsonResp({ ok: false, error: "payload_too_large" }, 413, { "Cache-Control": "no-store" });
       }
       let body = null;
       try { body = JSON.parse(rawText); } catch (_) { body = null; }
       if (!body || typeof body !== "object") {
-        return jsonResp({ ok: false, error: "invalid_json" }, 400);
+        return jsonResp({ ok: false, error: "invalid_json" }, 400, { "Cache-Control": "no-store" });
       }
 
       const rawName = String(body.nickname || "Player").replace(/[^a-zA-Z0-9 _.-]/g, "").trim().slice(0, 18) || "Player";
@@ -93,24 +103,25 @@ export default {
       const clientProof = String(body.proof || "").trim().toLowerCase();
 
       if (!EMAIL_STRICT_REGEX.test(email) || email.length > 120) {
-        return jsonResp({ ok: false, error: "invalid_email" }, 400);
+        return jsonResp({ ok: false, error: "invalid_email" }, 400, { "Cache-Control": "no-store" });
       }
       if (durationSec > MAX_BENCHMARK_SECONDS) {
-        return jsonResp({ ok: false, error: "session_too_long" }, 400);
+        return jsonResp({ ok: false, error: "session_too_long" }, 400, { "Cache-Control": "no-store" });
       }
       if (durationSec < MIN_BENCHMARK_SECONDS) {
-        return jsonResp({ ok: false, error: "session_too_short" }, 400);
+        return jsonResp({ ok: false, error: "session_too_short" }, 400, { "Cache-Control": "no-store" });
       }
 
       const expectedProof = await sha256Hex(
         `fp-ac-v1:${email}:${rawDevice}:${rawGame}:${fps}:${onePctLow}:${temp}:${durationSec}:${source}`
       );
       if (!clientProof || !(await safeEqual(clientProof, expectedProof))) {
-        return jsonResp({ ok: false, error: "invalid_benchmark_proof" }, 403);
+        return jsonResp({ ok: false, error: "invalid_benchmark_proof" }, 403, { "Cache-Control": "no-store" });
       }
 
       const isOwner = await isOwnerEmail(email);
       const ownerTag = (await sha256Hex("fp-lb:" + email)).slice(0, 16);
+      const now = Date.now();
 
       // Fair pure hardware performance score — zero pay-to-win bonuses
       const score = Math.round(
@@ -120,15 +131,30 @@ export default {
       );
 
       let list = (await env.LICENSES.get("leaderboard:global", "json")) || [];
-      const existingConflict = list.find(item => item.nickname === rawName && item.game === rawGame);
+      const normName = rawName.toLowerCase();
+      const normGame = rawGame.toLowerCase();
+
+      // Anti-flood cooldown per account + game
+      const prevSelf = list.find(item => item.ownerTag === ownerTag && String(item.game || "").toLowerCase() === normGame);
+      if (prevSelf && typeof prevSelf.updatedAt === "number" && (now - prevSelf.updatedAt) < SUBMIT_COOLDOWN_MS) {
+        return jsonResp({ ok: false, error: "rate_limited" }, 429, { "Cache-Control": "no-store", "Retry-After": "30" });
+      }
+
+      // Case-insensitive nickname collision protection
+      const existingConflict = list.find(item =>
+        String(item.nickname || "").toLowerCase() === normName &&
+        String(item.game || "").toLowerCase() === normGame
+      );
       if (existingConflict && existingConflict.ownerTag && existingConflict.ownerTag !== ownerTag) {
-        return jsonResp({ ok: false, error: "nickname_in_use" }, 409);
+        return jsonResp({ ok: false, error: "nickname_in_use" }, 409, { "Cache-Control": "no-store" });
       }
 
       list = list.filter(item => {
-        if (ownerTag && item.ownerTag === ownerTag && item.game === rawGame) return false;
-        if (!item.ownerTag && item.nickname === rawName && item.game === rawGame) return false;
-        if (ownerTag && item.ownerTag === ownerTag && item.nickname === rawName && item.game === rawGame) return false;
+        const sameGame = String(item.game || "").toLowerCase() === normGame;
+        const sameNick = String(item.nickname || "").toLowerCase() === normName;
+        if (ownerTag && item.ownerTag === ownerTag && sameGame) return false;
+        if (!item.ownerTag && sameNick && sameGame) return false;
+        if (ownerTag && item.ownerTag === ownerTag && sameNick && sameGame) return false;
         return true;
       });
 
@@ -143,17 +169,18 @@ export default {
         source,
         isOwner,
         ownerTag,
-        updatedAt: Date.now()
+        updatedAt: now
       });
       list.sort((a, b) => b.score - a.score);
       list = list.slice(0, 50);
       await env.LICENSES.put("leaderboard:global", JSON.stringify(list));
 
       const rank = list.findIndex(item =>
-        (ownerTag ? item.ownerTag === ownerTag : item.nickname === rawName) && item.game === rawGame
+        (ownerTag ? item.ownerTag === ownerTag : String(item.nickname || "").toLowerCase() === normName) &&
+        String(item.game || "").toLowerCase() === normGame
       ) + 1;
       const publicEntries = list.slice(0, 30).map(({ ownerTag: _t, ...pub }) => pub);
-      return jsonResp({ ok: true, rank, score, isOwner, entries: publicEntries });
+      return jsonResp({ ok: true, rank, score, isOwner, entries: publicEntries }, 200, { "Cache-Control": "no-store" });
     }
 
     return jsonResp({

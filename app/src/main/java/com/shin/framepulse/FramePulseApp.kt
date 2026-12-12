@@ -23,7 +23,9 @@ class FramePulseApp : Application() {
         val procName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             getProcessName()
         } else {
-            null
+            runCatching {
+                java.io.File("/proc/self/cmdline").readText().trim('\u0000', ' ', '\n')
+            }.getOrNull()
         }
         return procName?.endsWith(":crash") == true
     }

@@ -1,0 +1,8 @@
+{
+  "name": "framepulse-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test_worker.mjs"
+  }
+}
