@@ -29,19 +29,8 @@ enum class PrivateDnsPreset(val mode: String, val hostname: String?) {
 }
 
 /**
- * Network Stabilizer — honest, no-gimmick latency helper.
- *
- * What it really does:
- *  - Holds a Wi-Fi low-latency lock (Android API, no Shizuku) so the radio does not power-save.
- *  - Disables background Wi-Fi scanning (Shizuku) which causes periodic latency spikes.
- *  - Enables Data Saver style "restrict background" (Shizuku) with the game whitelisted, so other
- *    apps can't steal bandwidth in the background (works on Wi-Fi and 4G/5G).
- *  - Optional Private DNS preset (Shizuku).
- *
- * What it does NOT do: it can't change your ISP's routing or make a weak signal stronger.
- *
- * Every change is recorded in [Prefs] BEFORE it is made, so [recoverIfNeeded] can restore the
- * original system state even if the app or service was killed mid-session.
+ * Holds a Wi-Fi low-latency lock, pauses background Wi-Fi scanning, and restricts background app data.
+ * Every change is persisted in [Prefs] first so [recoverIfNeeded] can roll back after process death.
  */
 object NetworkStabilizer {
 
@@ -53,8 +42,6 @@ object NetworkStabilizer {
 
     /** True while the user has manually switched the stabilizer on from the Games tab. */
     @Volatile var manualOn: Boolean = false
-
-    // ---------------------------------------------------------------- Wi-Fi low latency lock
 
     fun acquireWifiLowLatency(context: Context): Boolean = synchronized(wifiLockGuard) {
         runCatching {
@@ -83,8 +70,6 @@ object NetworkStabilizer {
 
     fun isWifiLockHeld(): Boolean = synchronized(wifiLockGuard) { wifiLock?.isHeld == true }
 
-    // ---------------------------------------------------------------- Activation / restore
-
     data class StabilizerResult(
         val wifiLock: Boolean,
         val wifiScanOff: Boolean,
@@ -94,7 +79,7 @@ object NetworkStabilizer {
         val anyActive: Boolean get() = wifiLock || wifiScanOff || bgGuard
     }
 
-    /** Blocking — call from Dispatchers.IO. [gamePackage] is whitelisted from the background data guard. */
+    /** Blocking; call from Dispatchers.IO. [gamePackage] is whitelisted from the background data guard. */
     fun activate(context: Context, gamePackage: String?): StabilizerResult = synchronized(stateLock) {
         val app = context.applicationContext
         val lockOk = acquireWifiLowLatency(app)
@@ -106,7 +91,7 @@ object NetworkStabilizer {
         return StabilizerResult(lockOk, scanOff, guard, shizuku = true)
     }
 
-    /** Blocking — restores everything this object changed. Safe to call repeatedly. */
+    /** Blocking; restores everything this object changed. Safe to call repeatedly. */
     fun deactivate(): Boolean = synchronized(stateLock) {
         releaseWifiLowLatency()
         if (!Prefs.wifiScanModified && !Prefs.netGuardActive) return true
@@ -127,15 +112,13 @@ object NetworkStabilizer {
 
     val hasPendingRestore: Boolean get() = Prefs.wifiScanModified || Prefs.netGuardActive
 
-    // ---------------------------------------------------------------- Wi-Fi scan
-
     private fun disableWifiScan(): Boolean {
         if (Prefs.wifiScanModified) return true
         val (_, raw) = ShizukuShell.exec("settings get global wifi_scan_always_enabled", 5_000L)
         val wasEnabled = raw.trim() == "1"
         if (!wasEnabled) return true // already off: nothing to change, nothing to restore
         Prefs.wifiScanPrevEnabled = true
-        Prefs.wifiScanModified = true // persisted BEFORE modifying
+        Prefs.wifiScanModified = true // persisted before modifying
         val (ok, _) = ShizukuShell.exec("cmd wifi set-scan-always-available disabled", 8_000L)
         if (!ok) {
             val (ok2, _) = ShizukuShell.exec("settings put global wifi_scan_always_enabled 0", 5_000L)
@@ -157,8 +140,6 @@ object NetworkStabilizer {
         return done
     }
 
-    // ---------------------------------------------------------------- Background data guard
-
     private fun uidOf(context: Context, pkgRaw: String?): Int {
         val pkg = ShizukuShell.sanitizePackage(pkgRaw)
         if (pkg.isEmpty()) return -1
@@ -169,7 +150,7 @@ object NetworkStabilizer {
             } else {
                 context.packageManager.getApplicationInfo(pkg, 0).uid
             }
-            // uid is an Int resolved by PackageManager — never user text — so it is safe in a command.
+            // uid is an Int resolved by PackageManager, never user text, so it is safe in a command.
             if (uid >= MIN_APP_UID) uid else -1
         }.getOrDefault(-1)
     }
@@ -216,7 +197,7 @@ object NetworkStabilizer {
             .distinct()
         val toAdd = wanted.filter { it !in whitelist }
 
-        // Persist BEFORE touching the system so a crash mid-way can still be rolled back.
+        // Persist before modifying the system so a crash mid-way can still roll back.
         Prefs.netGuardPrevRestrictBg = prev
         Prefs.netGuardAddedUids = toAdd.joinToString(",")
         Prefs.netGuardActive = true
@@ -250,8 +231,6 @@ object NetworkStabilizer {
         }
         return ok
     }
-
-    // ---------------------------------------------------------------- Private DNS
 
     data class DnsState(val mode: String, val hostname: String)
 
@@ -289,9 +268,8 @@ object NetworkStabilizer {
 }
 
 /**
- * Lightweight live ping + jitter probe. TCP handshake timing to 1.1.1.1:443 (fallback 8.8.8.8:443)
- * every ~2.5 s on Dispatchers.IO. TCP is used instead of ICMP because many mobile carriers block ICMP.
- * The probe is demand-driven: it stops by itself ~12 s after the last [request].
+ * Demand-driven TCP handshake probe to 1.1.1.1:443 (fallback 8.8.8.8:443) for live ping and jitter.
+ * Uses TCP because mobile carriers often drop ICMP, and auto-stops 12s after the last [request].
  */
 object PingProbe {
     private val HOSTS = listOf("1.1.1.1", "8.8.8.8")

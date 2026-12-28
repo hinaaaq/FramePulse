@@ -1137,7 +1137,6 @@ class OverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    // ---- Auto-restore when the launched game session ends ----
     private var trackedSessionStartMs = 0L
     private var sessionSeenGame = false
     private var sessionAwayScore = 0
@@ -1205,8 +1204,8 @@ class OverlayService : Service() {
                     Toast.makeText(
                         this,
                         if (done) {
-                            if (isId) "Sesi game selesai — semua tweak sementara dipulihkan"
-                            else "Game session ended — temporary tweaks restored"
+                            if (isId) "Sesi game selesai: semua tweak sementara dipulihkan"
+                            else "Game session ended: temporary tweaks restored"
                         } else {
                             if (isId) "Sebagian tweak belum bisa dipulihkan (cek Shizuku)"
                             else "Some tweaks could not be restored yet (check Shizuku)"

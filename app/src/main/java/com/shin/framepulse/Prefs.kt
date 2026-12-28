@@ -133,8 +133,7 @@ object Prefs {
         get() = sp().getLong("update_interval_ms", 500L)
         set(v) = sp().edit().putLong("update_interval_ms", v).apply()
 
-    // ---- Free-positioning HUD: normalized screen fractions (0f..1f), stored per orientation ----
-    // 0f = flush top/left, 1f = flush bottom/right (relative to the free space left by the HUD itself).
+    // Normalized HUD screen fractions (0f..1f) per orientation relative to remaining free space.
     var posFractionXPort: Float
         get() = sp().getFloat("pos_fx_port", 0.04f).coerceIn(0f, 1f)
         set(v) = sp().edit().putFloat("pos_fx_port", v.coerceIn(0f, 1f)).apply()
@@ -164,7 +163,7 @@ object Prefs {
         }
     }
 
-    /** Resets HUD placement for BOTH orientations (also clears legacy pixel coordinates). */
+    /** Resets HUD placement for both orientations and clears legacy pixel coordinates. */
     fun resetHudPosition() {
         sp().edit()
             .remove("pos_fx_port").remove("pos_fy_port")
@@ -262,7 +261,6 @@ object Prefs {
         get() = sp().getString("last_seen_version_name", "") ?: ""
         set(v) = sp().edit().putString("last_seen_version_name", v).apply()
 
-    // ---- Network Stabilizer ----
     var showPing: Boolean
         get() = sp().getBoolean("show_ping", false)
         set(v) = sp().edit().putBoolean("show_ping", v).apply()
@@ -276,8 +274,7 @@ object Prefs {
         get() = sp().getBoolean("net_stabilizer_on_launch", true)
         set(v) = sp().edit().putBoolean("net_stabilizer_on_launch", v).apply()
 
-    // Crash-safe recovery state: everything FramePulse changed on the system is recorded here
-    // so it can be restored even if the app/service is killed mid-session.
+    // Persists every system tweak before execution so interrupted sessions can still roll back.
     var netGuardActive: Boolean
         get() = sp().getBoolean("ng_active", false)
         set(v) = sp().edit().putBoolean("ng_active", v).apply()
@@ -299,7 +296,6 @@ object Prefs {
         get() = sp().getBoolean("wifi_scan_prev_enabled", true)
         set(v) = sp().edit().putBoolean("wifi_scan_prev_enabled", v).apply()
 
-    // ---- Game launcher session ----
     var sessionActive: Boolean
         get() = sp().getBoolean("session_active", false)
         set(v) = sp().edit().putBoolean("session_active", v).apply()
@@ -312,7 +308,7 @@ object Prefs {
         get() = sp().getLong("session_start_ms", 0L)
         set(v) = sp().edit().putLong("session_start_ms", v).apply()
 
-    /** True when the launcher started the HUD itself (so it can stop it again when the game ends). */
+    /** True when the launcher started the HUD itself so it can stop it again when the game ends. */
     var sessionStartedHud: Boolean
         get() = sp().getBoolean("session_started_hud", false)
         set(v) = sp().edit().putBoolean("session_started_hud", v).apply()
@@ -346,7 +342,7 @@ object Prefs {
         if (safe.isNotEmpty()) sp().edit().putString("game_mode_$safe", mode.name).apply()
     }
 
-    /** Tracks whether v1.3.1+ startup healing has cleared legacy v1.3.0 game downscale overrides. */
+    /** Tracks whether startup healing has cleared sticky game downscale overrides. */
     var downscaleHealedVersion: Int
         get() = sp().getInt("downscale_healed_ver", 0)
         set(v) = sp().edit().putInt("downscale_healed_ver", v).apply()

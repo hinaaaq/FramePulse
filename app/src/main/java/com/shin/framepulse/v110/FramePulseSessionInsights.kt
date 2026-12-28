@@ -94,7 +94,7 @@ object FramePulseSessionInsights {
         record: BenchmarkSessionRecord,
         comparison: BenchmarkComparison?
     ): String = buildString {
-        appendLine("FramePulse Benchmark — ${record.gameOrLabel}")
+        appendLine("FramePulse Benchmark: ${record.gameOrLabel}")
         appendLine("Avg FPS: ${fmt1(record.avgFps)} | 1% Low: ${fmt1(record.low1PercentFps)} | Peak: ${fmt1(record.peakTempC)}°C (${record.durationSec}s)")
         appendLine("Thermal Throttle: ${if (record.thermalThrottleDetected) "Detected" else "None"} | Verified: ${if (record.verified) "Yes" else "Unverified"}")
         if (comparison != null) {

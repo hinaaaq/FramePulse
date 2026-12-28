@@ -164,7 +164,7 @@ private fun CrashScreen(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
             ) {
-                Text(if (isId) "SALIN LOG" else "COPY LOG", color = Color.Black, fontWeight = FontWeight.ExtraBold)
+                Text(if (isId) "Salin Log" else "Copy Log", color = contrastOn(theme.accent), fontWeight = FontWeight.ExtraBold)
             }
             Button(
                 onClick = onRestart,
@@ -172,7 +172,7 @@ private fun CrashScreen(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = theme.surfaceElevated)
             ) {
-                Text(if (isId) "BUKA ULANG" else "RESTART APP", color = TextPrimary, fontWeight = FontWeight.Bold)
+                Text(if (isId) "Buka Ulang" else "Restart App", color = TextPrimary, fontWeight = FontWeight.Bold)
             }
         }
     }

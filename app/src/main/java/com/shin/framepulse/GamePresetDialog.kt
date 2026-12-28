@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -45,8 +44,8 @@ fun GamePresetDialog(
                     fontSize = 16.sp
                 )
                 Text(
-                    if (isId) "Menerapkan Android Game Mode, target FPS & skala animasi (Resolusi Native 1:1 — 100% Gratis)."
-                    else "Applies Android Game Mode, target FPS & animation scale (1:1 Native Resolution — 100% Free).",
+                    if (isId) "Menerapkan Android Game Mode, target FPS, dan skala animasi pada resolusi native 1:1."
+                    else "Applies Android Game Mode, target FPS, and animation scale at 1:1 native resolution.",
                     color = TextSecondary,
                     fontSize = 11.sp,
                     lineHeight = 15.sp
@@ -89,7 +88,7 @@ fun GamePresetDialog(
                                             }
                                         },
                                         enabled = busyId == null,
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                                         shape = RoundedCornerShape(9.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
                                     ) {
@@ -99,7 +98,7 @@ fun GamePresetDialog(
                                             } else {
                                                 if (isId) "Terapkan" else "Apply"
                                             },
-                                            color = Color.Black,
+                                            color = contrastOn(theme.accent),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.5.sp
                                         )
@@ -120,6 +119,7 @@ fun GamePresetDialog(
                                             }
                                         },
                                         enabled = busyId == null,
+                                        modifier = Modifier.heightIn(min = 44.dp),
                                         shape = RoundedCornerShape(9.dp),
                                         border = BorderStroke(1.dp, theme.borderSubtle)
                                     ) {
@@ -131,7 +131,10 @@ fun GamePresetDialog(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                ) {
                     Text(if (isId) "Tutup" else "Close", color = TextSecondary, fontWeight = FontWeight.SemiBold)
                 }
             }

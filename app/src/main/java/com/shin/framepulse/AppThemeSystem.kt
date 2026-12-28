@@ -14,9 +14,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,7 +61,7 @@ data class AppThemeSpec(
     val subtitle: String
         get() = if (AppStrings.resolveLangCode() == "id") subtitleId else subtitleEn
 
-    /** Slightly lifted surface for nested boxes, buttons, and tracks matching the active theme. */
+    /** Slightly lifted surface for secondary controls and tracks matching the active theme. */
     val surfaceElevated: Color
         get() = Color(
             red = (cardBg.red + 0.055f).coerceAtMost(1f),
@@ -107,9 +109,9 @@ object AppThemeManager {
             subtitleEn = "Modern neutral for daily & gaming • Free",
             bgDark = Color(0xFF0C0F14),
             cardBg = Color(0xFF141820),
-            accent = Color(0xFF3B82F6),
-            accentSecondary = Color(0xFF60A5FA),
-            iconGlyph = "FP"
+            accent = Color(0xFF60A5FA),
+            accentSecondary = Color(0xFF93C5FD),
+            iconGlyph = "SC"
         ),
         AppThemeSpec(
             id = AppThemeId.OBSIDIAN_MINIMAL,
@@ -120,7 +122,7 @@ object AppThemeManager {
             cardBg = Color(0xFF16161A),
             accent = Color(0xFFE5E7EB),
             accentSecondary = Color(0xFF9CA3AF),
-            iconGlyph = "●"
+            iconGlyph = "OB"
         ),
         AppThemeSpec(
             id = AppThemeId.STEAM_SLATE,
@@ -130,8 +132,8 @@ object AppThemeManager {
             bgDark = Color(0xFF0E141B),
             cardBg = Color(0xFF1B2838),
             accent = Color(0xFF66C0F4),
-            accentSecondary = Color(0xFF1A9FFF),
-            iconGlyph = "◈"
+            accentSecondary = Color(0xFF38BDF8),
+            iconGlyph = "SS"
         ),
         AppThemeSpec(
             id = AppThemeId.CRIMSON_ESPORTS,
@@ -140,9 +142,9 @@ object AppThemeManager {
             subtitleEn = "Competitive crimson & ember • Free",
             bgDark = Color(0xFF13090C),
             cardBg = Color(0xFF211116),
-            accent = Color(0xFFF43F5E),
-            accentSecondary = Color(0xFFFB923C),
-            iconGlyph = "⚡"
+            accent = Color(0xFFFB7185),
+            accentSecondary = Color(0xFFFDBA74),
+            iconGlyph = "CE"
         ),
         AppThemeSpec(
             id = AppThemeId.MIDNIGHT_VIOLET,
@@ -151,9 +153,9 @@ object AppThemeManager {
             subtitleEn = "Futuristic neon violet • Free",
             bgDark = Color(0xFF0D0A19),
             cardBg = Color(0xFF1A1430),
-            accent = Color(0xFFA855F7),
+            accent = Color(0xFFC084FC),
             accentSecondary = Color(0xFF38BDF8),
-            iconGlyph = "◆"
+            iconGlyph = "MV"
         ),
         AppThemeSpec(
             id = AppThemeId.ARCTIC_CYAN,
@@ -162,9 +164,9 @@ object AppThemeManager {
             subtitleEn = "Crisp glacial cyan • Free",
             bgDark = Color(0xFF07131A),
             cardBg = Color(0xFF0E222E),
-            accent = Color(0xFF06B6D4),
+            accent = Color(0xFF22D3EE),
             accentSecondary = Color(0xFF60A5FA),
-            iconGlyph = "❄"
+            iconGlyph = "AC"
         ),
         AppThemeSpec(
             id = AppThemeId.SOLAR_GOLD,
@@ -175,30 +177,30 @@ object AppThemeManager {
             cardBg = Color(0xFF211B0D),
             accent = Color(0xFFFACC15),
             accentSecondary = Color(0xFFF59E0B),
-            iconGlyph = "★"
+            iconGlyph = "SG"
         ),
         AppThemeSpec(
             id = AppThemeId.SAKURA_PASTEL_DEV,
-            name = "Sakura Pastel ♡",
+            name = "Sakura Pastel",
             subtitleId = "Tema Khusus Owner • Soft Pink & Baby Blue",
             subtitleEn = "Owner Exclusive • Soft Pink & Baby Blue",
             bgDark = Color(0xFF1B101A),
             cardBg = Color(0xFF281727),
             accent = Color(0xFFFF85C0),
             accentSecondary = Color(0xFF85D7FF),
-            iconGlyph = "♡",
+            iconGlyph = "SP",
             isOwnerOnly = true
         ),
         AppThemeSpec(
             id = AppThemeId.COTTON_CANDY_DEV,
-            name = "Cotton Candy ♡",
+            name = "Cotton Candy",
             subtitleId = "Tema Khusus Owner • Lavender & Bubblegum",
             subtitleEn = "Owner Exclusive • Lavender & Bubblegum",
             bgDark = Color(0xFF141124),
             cardBg = Color(0xFF211C38),
             accent = Color(0xFFFF9EE2),
             accentSecondary = Color(0xFF7DD3FC),
-            iconGlyph = "✦",
+            iconGlyph = "CC",
             isOwnerOnly = true
         )
     )
@@ -272,8 +274,8 @@ fun ThemePickerDialog(
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    if (isId) "Semua tema warna & gaya huruf 100% gratis untuk semua pengguna."
-                    else "All color themes & font families are 100% unlocked for free.",
+                    if (isId) "Semua tema warna & gaya huruf terbuka gratis untuk semua pengguna."
+                    else "All color themes & font families are unlocked for free.",
                     color = TextSecondary,
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
@@ -282,11 +284,10 @@ fun ThemePickerDialog(
                 Spacer(Modifier.height(12.dp))
 
                 Text(
-                    if (isId) "GAYA FONT" else "FONT FAMILY",
+                    if (isId) "Gaya Font" else "Font Family",
                     color = currentTheme.accent,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
-                    letterSpacing = 0.6.sp
+                    fontSize = 11.sp
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -295,17 +296,18 @@ fun ThemePickerDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 38.dp)
+                                .heightIn(min = 44.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(if (active) currentTheme.accent else currentTheme.surfaceElevated)
                                 .border(1.dp, if (active) currentTheme.accent else currentTheme.borderSubtle, RoundedCornerShape(10.dp))
-                                .tactileClickable(pressedScale = 0.96f) {
+                                .semantics { selected = active }
+                                .tactileClickable(pressedScale = 0.96f, role = Role.Button) {
                                     selectedFont = font
                                     AppThemeManager.saveFont(context, font.id)
                                     onFontSelect(font)
                                     Toast.makeText(
                                         context,
-                                        if (isId) "Font ${font.name} diterapkan!" else "${font.name} font applied!",
+                                        if (isId) "Font ${font.name} diterapkan" else "${font.name} font applied",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -314,7 +316,7 @@ fun ThemePickerDialog(
                         ) {
                             Text(
                                 font.name,
-                                color = if (active) Color.Black else TextPrimary,
+                                color = if (active) contrastOn(currentTheme.accent) else TextPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.5.sp,
                                 fontFamily = font.fontFamily,
@@ -326,11 +328,10 @@ fun ThemePickerDialog(
 
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    if (isId) "TEMA WARNA GLOBAL" else "GLOBAL COLOR THEMES",
+                    if (isId) "Tema Warna Global" else "Global Color Themes",
                     color = currentTheme.accent,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
-                    letterSpacing = 0.6.sp
+                    fontSize = 11.sp
                 )
                 Spacer(Modifier.height(6.dp))
 
@@ -343,6 +344,7 @@ fun ThemePickerDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 56.dp)
                                 .clip(RoundedCornerShape(13.dp))
                                 .background(theme.cardBg)
                                 .border(
@@ -350,12 +352,13 @@ fun ThemePickerDialog(
                                     color = if (selected) theme.accent else theme.borderSubtle,
                                     shape = RoundedCornerShape(13.dp)
                                 )
-                                .tactileClickable(pressedScale = 0.98f) {
+                                .semantics { this.selected = selected }
+                                .tactileClickable(pressedScale = 0.98f, role = Role.Button) {
                                     AppThemeManager.saveTheme(context, theme.id)
                                     onSelect(theme)
                                     Toast.makeText(
                                         context,
-                                        if (isId) "Tema ${theme.name} diterapkan!" else "${theme.name} theme applied!",
+                                        if (isId) "Tema ${theme.name} diterapkan" else "${theme.name} theme applied",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -366,10 +369,16 @@ fun ThemePickerDialog(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(theme.accent, theme.accentSecondary))),
+                                    .background(theme.accent),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(theme.iconGlyph, color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp)
+                                Text(
+                                    theme.iconGlyph,
+                                    color = contrastOn(theme.accent),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 11.5.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
                             }
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -387,10 +396,15 @@ fun ThemePickerDialog(
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(4.dp))
-                                                .background(Brush.horizontalGradient(listOf(theme.accent, theme.accentSecondary)))
+                                                .background(theme.accent)
                                                 .padding(horizontal = 5.dp, vertical = 1.dp)
                                         ) {
-                                            Text("OWNER", color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 8.5.sp)
+                                            Text(
+                                                "OWNER",
+                                                color = contrastOn(theme.accent),
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 8.5.sp
+                                            )
                                         }
                                     }
                                 }
@@ -424,7 +438,12 @@ fun ThemePickerDialog(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                ) {
                     Text(if (isId) "Tutup" else "Close", color = TextSecondary, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -442,7 +461,6 @@ fun ProHomeCommandHub(
     onOpenThemes: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
-
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(9.dp)
@@ -457,10 +475,11 @@ fun ProHomeCommandHub(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .heightIn(min = 64.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(theme.cardBg)
                     .border(1.dp, theme.borderSubtle, RoundedCornerShape(16.dp))
-                    .tactileClickable(onClick = onOpenPresets)
+                    .tactileClickable(role = Role.Button, onClick = onOpenPresets)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -468,15 +487,7 @@ fun ProHomeCommandHub(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(theme.accent.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        MiniVectorIcon("sliders", theme.accent, Modifier.size(15.dp))
-                    }
+                    MiniVectorIcon("sliders", theme.accent, Modifier.size(16.dp))
                     Text(
                         str.quickPresetsTitle,
                         color = TextPrimary,
@@ -503,10 +514,11 @@ fun ProHomeCommandHub(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .heightIn(min = 64.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(theme.cardBg)
                     .border(1.dp, theme.borderSubtle, RoundedCornerShape(16.dp))
-                    .tactileClickable(onClick = onOpenLeaderboard)
+                    .tactileClickable(role = Role.Button, onClick = onOpenLeaderboard)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -514,15 +526,7 @@ fun ProHomeCommandHub(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(theme.accent.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        MiniVectorIcon("trophy", theme.accent, Modifier.size(15.dp))
-                    }
+                    MiniVectorIcon("trophy", theme.accent, Modifier.size(16.dp))
                     Text(
                         str.leaderboardTitle,
                         color = TextPrimary,
@@ -553,11 +557,11 @@ fun ProHomeCommandHub(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 42.dp)
+                    .heightIn(min = 44.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(theme.cardBg)
                     .border(1.dp, theme.borderSubtle, RoundedCornerShape(12.dp))
-                    .tactileClickable(onClick = onOpenThemes)
+                    .tactileClickable(role = Role.Button, onClick = onOpenThemes)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -583,17 +587,17 @@ fun ProHomeCommandHub(
                     modifier = Modifier
                         .size(10.dp)
                         .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(theme.accent, theme.accentSecondary)))
+                        .background(theme.accent)
                 )
             }
 
             Row(
                 modifier = Modifier
-                    .heightIn(min = 42.dp)
+                    .heightIn(min = 44.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(theme.cardBg)
                     .border(1.dp, theme.borderSubtle, RoundedCornerShape(12.dp))
-                    .tactileClickable(onClick = onOpenAbout)
+                    .tactileClickable(role = Role.Button, onClick = onOpenAbout)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)

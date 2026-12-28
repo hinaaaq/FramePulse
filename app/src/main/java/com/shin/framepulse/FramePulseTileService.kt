@@ -43,7 +43,7 @@ class FramePulseTileService : TileService() {
 
         if (OverlayService.isRunning) {
             if (OverlayService.isTouchLocked) {
-                // Convenient 1-tap unlock from Quick Settings if notification permission was denied!
+                // Unlock touch-through HUD from Quick Settings when notification permission is denied.
                 runCatching {
                     startService(Intent(this, OverlayService::class.java).apply {
                         action = OverlayService.ACTION_TOGGLE_LOCK

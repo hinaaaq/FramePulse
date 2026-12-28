@@ -47,6 +47,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -132,7 +135,6 @@ private fun GamesTabContent(
             onSelect = { subTab = it }
         )
 
-        // ---------------------------------------------------------------- Active session banner
         if (sessionActive) {
             CyberCard(borderColor = EmeraldNeon.copy(alpha = 0.55f), accentGlow = EmeraldNeon) {
                 SectionTitle(
@@ -155,10 +157,10 @@ private fun GamesTabContent(
                             sessionActive = Prefs.sessionActive
                             onSessionChanged()
                             if (done) toast("Semua tweak dipulihkan", "All tweaks restored")
-                            else toast("Sebagian belum pulih — aktifkan Shizuku lalu coba lagi", "Some tweaks pending — enable Shizuku and retry")
+                            else toast("Sebagian belum pulih: aktifkan Shizuku lalu coba lagi", "Some tweaks pending: enable Shizuku and retry")
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                     shape = RoundedCornerShape(11.dp),
                     border = BorderStroke(1.dp, EmeraldNeon.copy(alpha = 0.55f))
                 ) {
@@ -173,270 +175,267 @@ private fun GamesTabContent(
         }
 
         if (subTab == 1) {
-        // ---------------------------------------------------------------- Network Stabilizer
-        val netActive = stabilizerOn || sessionActive
-        val netBtnBg by animateColorAsState(
-            targetValue = if (stabilizerOn) theme.surfaceElevated else accent,
-            animationSpec = tween(180, easing = FastOutSlowInEasing),
-            label = "net_btn_bg"
-        )
-        CyberCard(
-            borderColor = if (netActive) EmeraldNeon.copy(alpha = 0.45f) else theme.borderSubtle,
-            accentGlow = if (netActive) EmeraldNeon else accent
-        ) {
-            SectionTitle(
-                str.netStabilizerTitle,
-                if (netActive) str.statusActive else str.statusIdle,
-                if (netActive) EmeraldNeon else accent,
-                iconType = "wifi"
+            val netActive = stabilizerOn || sessionActive
+            val netBtnBg by animateColorAsState(
+                targetValue = if (stabilizerOn) theme.surfaceElevated else accent,
+                animationSpec = tween(180, easing = FastOutSlowInEasing),
+                label = "net_btn_bg"
             )
-            Text(
-                str.netStabilizerDesc,
-                color = TextSecondary,
-                fontSize = 11.5.sp,
-                lineHeight = 16.sp
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                StatusDotPill("Wi-Fi Lock", if (wifiLockHeld) EmeraldNeon else TextSecondary, pulsing = wifiLockHeld)
-                StatusDotPill("BG Guard", if (netGuardOn) EmeraldNeon else TextSecondary, pulsing = netGuardOn)
-                StatusDotPill("Scan OFF", if (wifiScanOff) EmeraldNeon else TextSecondary)
-            }
-            if (!shizukuReady) {
-                Spacer(Modifier.height(7.dp))
-                Text(
-                    str.shizukuOffNetHint,
-                    color = AmberVolt,
-                    fontSize = 11.sp
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = {
-                    if (busyNet) return@Button
-                    busyNet = true
-                    scope.launch {
-                        val turnOn = !stabilizerOn
-                        val restoreOk = withContext(Dispatchers.IO) {
-                            if (turnOn) {
-                                NetworkStabilizer.manualOn = true
-                                NetworkStabilizer.activate(context, Prefs.lastGamePackage.ifBlank { null })
-                                true
-                            } else {
-                                val ok = NetworkStabilizer.deactivate()
-                                if (ok) NetworkStabilizer.manualOn = false
-                                ok
-                            }
-                        }
-                        stabilizerOn = NetworkStabilizer.manualOn
-                        wifiLockHeld = NetworkStabilizer.isWifiLockHeld()
-                        netGuardOn = Prefs.netGuardActive
-                        wifiScanOff = Prefs.wifiScanModified
-                        if (!turnOn && !restoreOk) {
-                            toast(
-                                "Shizuku belum aktif — sebagian aturan jaringan belum bisa dipulihkan",
-                                "Shizuku inactive — some network tweaks are still pending restore"
-                            )
-                        }
-                        busyNet = false
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().height(44.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = netBtnBg)
+            CyberCard(
+                borderColor = if (netActive) EmeraldNeon.copy(alpha = 0.45f) else theme.borderSubtle,
+                accentGlow = if (netActive) EmeraldNeon else null
             ) {
-                Text(
-                    if (stabilizerOn) str.deactivateNow else str.activateNow,
-                    color = if (stabilizerOn) TextPrimary else contrastOn(accent),
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 12.5.sp
+                SectionTitle(
+                    str.netStabilizerTitle,
+                    if (netActive) str.statusActive else str.statusIdle,
+                    if (netActive) EmeraldNeon else accent,
+                    iconType = "wifi"
                 )
-            }
-            Spacer(Modifier.height(4.dp))
-            ToggleRow(
-                str.autoEnableOnGame,
-                autoNetOnLaunch,
-                accent
-            ) {
-                autoNetOnLaunch = it
-                Prefs.netStabilizerOnLaunch = it
-            }
-
-            Spacer(Modifier.height(8.dp))
-            Text(
-                str.privateDnsLabel,
-                color = TextSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                listOf(
-                    PrivateDnsPreset.AUTO to (if (isId) "Default" else "Default"),
-                    PrivateDnsPreset.CLOUDFLARE to "Cloudflare",
-                    PrivateDnsPreset.GOOGLE to "Google"
-                ).forEach { (preset, label) ->
-                    PillChip(label, dnsPreset == preset, accent, modifier = Modifier.weight(1f)) {
+                Text(
+                    str.netStabilizerDesc,
+                    color = TextSecondary,
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StatusDotPill("Wi-Fi Lock", if (wifiLockHeld) EmeraldNeon else TextSecondary)
+                    StatusDotPill("BG Guard", if (netGuardOn) EmeraldNeon else TextSecondary)
+                    StatusDotPill("Scan OFF", if (wifiScanOff) EmeraldNeon else TextSecondary)
+                }
+                if (!shizukuReady) {
+                    Spacer(Modifier.height(7.dp))
+                    Text(
+                        str.shizukuOffNetHint,
+                        color = AmberVolt,
+                        fontSize = 11.sp
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = {
+                        if (busyNet) return@Button
+                        busyNet = true
                         scope.launch {
-                            val ok = withContext(Dispatchers.IO) { NetworkStabilizer.applyPrivateDnsPreset(preset) }
-                            if (ok) {
-                                dnsPreset = preset
-                                val st = withContext(Dispatchers.IO) { NetworkStabilizer.readPrivateDns() }
-                                dnsInfo = st?.let { "${it.mode} ${it.hostname}".trim() }
-                            } else {
-                                toast("Gagal mengubah Private DNS (cek Shizuku)", "Failed to change Private DNS (check Shizuku)")
+                            val turnOn = !stabilizerOn
+                            val restoreOk = withContext(Dispatchers.IO) {
+                                if (turnOn) {
+                                    NetworkStabilizer.manualOn = true
+                                    NetworkStabilizer.activate(context, Prefs.lastGamePackage.ifBlank { null })
+                                    true
+                                } else {
+                                    val ok = NetworkStabilizer.deactivate()
+                                    if (ok) NetworkStabilizer.manualOn = false
+                                    ok
+                                }
+                            }
+                            stabilizerOn = NetworkStabilizer.manualOn
+                            wifiLockHeld = NetworkStabilizer.isWifiLockHeld()
+                            netGuardOn = Prefs.netGuardActive
+                            wifiScanOff = Prefs.wifiScanModified
+                            if (!turnOn && !restoreOk) {
+                                toast(
+                                    "Shizuku belum aktif: sebagian aturan jaringan belum bisa dipulihkan",
+                                    "Shizuku inactive: some network tweaks are still pending restore"
+                                )
+                            }
+                            busyNet = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = netBtnBg)
+                ) {
+                    Text(
+                        if (stabilizerOn) str.deactivateNow else str.activateNow,
+                        color = if (stabilizerOn) TextPrimary else contrastOn(accent),
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.5.sp
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                ToggleRow(
+                    str.autoEnableOnGame,
+                    autoNetOnLaunch,
+                    accent
+                ) {
+                    autoNetOnLaunch = it
+                    Prefs.netStabilizerOnLaunch = it
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    str.privateDnsLabel,
+                    color = TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf(
+                        PrivateDnsPreset.AUTO to "Default",
+                        PrivateDnsPreset.CLOUDFLARE to "Cloudflare",
+                        PrivateDnsPreset.GOOGLE to "Google"
+                    ).forEach { (preset, label) ->
+                        PillChip(label, dnsPreset == preset, accent, modifier = Modifier.weight(1f)) {
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) { NetworkStabilizer.applyPrivateDnsPreset(preset) }
+                                if (ok) {
+                                    dnsPreset = preset
+                                    val st = withContext(Dispatchers.IO) { NetworkStabilizer.readPrivateDns() }
+                                    dnsInfo = st?.let { "${it.mode} ${it.hostname}".trim() }
+                                } else {
+                                    toast("Gagal mengubah Private DNS (cek Shizuku)", "Failed to change Private DNS (check Shizuku)")
+                                }
                             }
                         }
                     }
                 }
-            }
-            dnsInfo?.let {
-                Spacer(Modifier.height(5.dp))
-                Text("DNS: $it", color = EmeraldNeon, fontSize = 10.5.sp)
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = {
-                    scope.launch {
-                        val ok = withContext(Dispatchers.IO) { NetworkStabilizer.applyPrivateDnsPreset(PrivateDnsPreset.AUTO) }
-                        if (ok) {
-                            dnsPreset = PrivateDnsPreset.AUTO
-                            dnsInfo = "opportunistic"
-                            toast("Private DNS dikembalikan ke Otomatis", "Private DNS restored to Automatic")
-                        } else {
-                            toast("Gagal memulihkan Private DNS (cek Shizuku)", "Failed to restore Private DNS (check Shizuku)")
+                dnsInfo?.let {
+                    Spacer(Modifier.height(5.dp))
+                    Text("DNS: $it", color = EmeraldNeon, fontSize = 10.5.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { NetworkStabilizer.applyPrivateDnsPreset(PrivateDnsPreset.AUTO) }
+                            if (ok) {
+                                dnsPreset = PrivateDnsPreset.AUTO
+                                dnsInfo = "opportunistic"
+                                toast("Private DNS dikembalikan ke Otomatis", "Private DNS restored to Automatic")
+                            } else {
+                                toast("Gagal memulihkan Private DNS (cek Shizuku)", "Failed to restore Private DNS (check Shizuku)")
+                            }
                         }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().height(40.dp),
-                shape = RoundedCornerShape(11.dp),
-                border = BorderStroke(1.dp, AmberVolt.copy(alpha = 0.42f))
-            ) {
-                Text(
-                    str.restoreDnsAuto,
-                    color = AmberVolt,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-
-        } else {
-        // ---------------------------------------------------------------- Games
-        CyberCard {
-            SectionTitle(
-                str.gameLauncherTitle,
-                if (loading) "..." else "${games.size}",
-                accent,
-                iconType = "gamepad"
-            )
-            Text(
-                str.gameLauncherDesc,
-                color = TextSecondary,
-                fontSize = 11.5.sp,
-                lineHeight = 16.sp
-            )
-            if (!shizukuReady) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    str.gameLauncherNoShizuku,
-                    color = AmberVolt,
-                    fontSize = 11.sp
-                )
-            }
-        }
-
-        if (loading) {
-            CyberCard {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    border = BorderStroke(1.dp, theme.borderSubtle)
                 ) {
-                    StatusDotPill(
-                        label = if (isId) "Memindai game terpasang..." else "Scanning installed games...",
-                        color = accent,
-                        pulsing = true
+                    Text(
+                        str.restoreDnsAuto,
+                        color = TextPrimary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
-        } else if (games.isEmpty()) {
+        } else {
             CyberCard {
+                SectionTitle(
+                    str.gameLauncherTitle,
+                    if (loading) "..." else "${games.size}",
+                    accent,
+                    iconType = "gamepad"
+                )
                 Text(
-                    if (isId) "Belum ada game terdeteksi. Tambahkan manual lewat tombol di bawah."
-                    else "No games detected yet. Add one manually using the button below.",
+                    str.gameLauncherDesc,
                     color = TextSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp
                 )
+                if (!shizukuReady) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        str.gameLauncherNoShizuku,
+                        color = AmberVolt,
+                        fontSize = 11.sp
+                    )
+                }
             }
-        }
 
-        games.forEach { game ->
-            key(game.packageName) {
-                GameCard(
-                    game = game,
-                    isId = isId,
-                    accent = accent,
-                    isActiveSession = sessionActive && sessionPkg == game.packageName,
-                    launching = launchingPkg == game.packageName,
-                    enabled = launchingPkg == null,
-                    onOpenPresets = { showPresets = true },
-                    onRemove = {
-                        GameLauncher.removeManualGame(game.packageName)
-                        reloadKey++
-                    },
-                    onLaunch = { mode ->
-                        scope.launch {
-                            launchingPkg = game.packageName
-                            onRequestNotif()
-                            val report = GameLauncher.prepareLaunch(context, game.packageName, mode)
-                            launchingPkg = null
-                            val intent = report.launchIntent
-                            if (intent == null) {
-                                toast("Game tidak bisa dibuka", "This game can't be launched")
-                                return@launch
-                            }
-                            sessionActive = Prefs.sessionActive
-                            sessionPkg = Prefs.sessionPackage
-                            val started = runCatching { context.startActivity(intent) }.isSuccess
-                            if (!started) {
-                                withContext(Dispatchers.IO) { GameLauncher.restoreAll() }
-                                sessionActive = Prefs.sessionActive
-                                toast("Gagal membuka game", "Failed to open the game")
-                            } else {
-                                val parts = buildList {
-                                    if (report.shizukuApplied) add(if (isId) "Game Mode" else "Game Mode")
-                                    if (report.lockedHz > 0) add("${report.lockedHz}Hz")
-                                    if (report.network?.wifiLock == true) add("Wi-Fi Lock")
-                                    if (report.network?.bgGuard == true) add("BG Guard")
-                                    if (report.hudStarted) add("HUD")
-                                }
-                                val summary = parts.joinToString(" • ").ifBlank { if (isId) "tanpa tweak" else "no tweaks" }
-                                toast("Mainkan: $summary", "Launching: $summary")
-                                if (!report.hudStarted && !overlayGranted) {
-                                    toast("Izin overlay belum aktif — HUD tidak ditampilkan", "Overlay permission missing — HUD not shown")
-                                }
-                            }
-                            onSessionChanged()
-                        }
+            if (loading) {
+                CyberCard {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        StatusDotPill(
+                            label = if (isId) "Memindai game terpasang..." else "Scanning installed games...",
+                            color = accent,
+                            pulsing = true
+                        )
                     }
+                }
+            } else if (games.isEmpty()) {
+                CyberCard {
+                    Text(
+                        if (isId) "Belum ada game terdeteksi. Tambahkan manual lewat tombol di bawah."
+                        else "No games detected yet. Add one manually using the button below.",
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                }
+            }
+
+            games.forEach { game ->
+                key(game.packageName) {
+                    GameCard(
+                        game = game,
+                        isId = isId,
+                        accent = accent,
+                        isActiveSession = sessionActive && sessionPkg == game.packageName,
+                        launching = launchingPkg == game.packageName,
+                        enabled = launchingPkg == null,
+                        onOpenPresets = { showPresets = true },
+                        onRemove = {
+                            GameLauncher.removeManualGame(game.packageName)
+                            reloadKey++
+                        },
+                        onLaunch = { mode ->
+                            scope.launch {
+                                launchingPkg = game.packageName
+                                onRequestNotif()
+                                val report = GameLauncher.prepareLaunch(context, game.packageName, mode)
+                                launchingPkg = null
+                                val intent = report.launchIntent
+                                if (intent == null) {
+                                    toast("Game tidak bisa dibuka", "This game can't be launched")
+                                    return@launch
+                                }
+                                sessionActive = Prefs.sessionActive
+                                sessionPkg = Prefs.sessionPackage
+                                val started = runCatching { context.startActivity(intent) }.isSuccess
+                                if (!started) {
+                                    withContext(Dispatchers.IO) { GameLauncher.restoreAll() }
+                                    sessionActive = Prefs.sessionActive
+                                    toast("Gagal membuka game", "Failed to open the game")
+                                } else {
+                                    val parts = buildList {
+                                        if (report.shizukuApplied) add("Game Mode")
+                                        if (report.lockedHz > 0) add("${report.lockedHz}Hz")
+                                        if (report.network?.wifiLock == true) add("Wi-Fi Lock")
+                                        if (report.network?.bgGuard == true) add("BG Guard")
+                                        if (report.hudStarted) add("HUD")
+                                    }
+                                    val summary = parts.joinToString(" • ").ifBlank { if (isId) "tanpa tweak" else "no tweaks" }
+                                    toast("Mainkan: $summary", "Launching: $summary")
+                                    if (!report.hudStarted && !overlayGranted) {
+                                        toast("Izin overlay belum aktif: HUD tidak ditampilkan", "Overlay permission missing: HUD not shown")
+                                    }
+                                }
+                                onSessionChanged()
+                            }
+                        }
+                    )
+                }
+            }
+
+            OutlinedButton(
+                onClick = { showAdd = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
+            ) {
+                Text(
+                    if (isId) "+ Tambah Aplikasi / Game" else "+ Add App / Game",
+                    color = accent,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.5.sp
                 )
             }
-        }
-
-        OutlinedButton(
-            onClick = { showAdd = true },
-            modifier = Modifier.fillMaxWidth().height(44.dp),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
-        ) {
-            Text(
-                if (isId) "+ Tambah Aplikasi / Game" else "+ Add App / Game",
-                color = accent,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.5.sp
-            )
-        }
         }
     }
 
@@ -515,15 +514,17 @@ private fun GameCard(
                 )
                 game.presetName?.let {
                     Spacer(Modifier.height(4.dp))
-                    StatusDotPill("Preset: $it", EmeraldNeon, pulsing = isActiveSession)
+                    StatusDotPill("Preset: $it", accent, pulsing = false)
                 }
             }
             if (game.isManual) {
+                val removeLabel = if (isId) "Hapus ${game.label}" else "Remove ${game.label}"
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(44.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .tactileClickable(onClick = onRemove),
+                        .semantics { contentDescription = removeLabel }
+                        .tactileClickable(role = Role.Button, onClick = onRemove),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -552,29 +553,30 @@ private fun GameCard(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(
                 onClick = onOpenPresets,
-                modifier = Modifier.height(42.dp),
+                modifier = Modifier.heightIn(min = 44.dp),
                 shape = RoundedCornerShape(11.dp),
                 border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
             ) {
                 MiniVectorIcon("sliders", accent, Modifier.size(13.dp))
                 Spacer(Modifier.width(5.dp))
-                Text(if (isId) "Preset" else "Preset", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Preset", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
+            val launchFg = contrastOn(accent)
             Button(
                 onClick = { if (enabled) onLaunch(mode) },
                 enabled = enabled,
-                modifier = Modifier.weight(1f).height(42.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                 shape = RoundedCornerShape(11.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = EmeraldNeon)
+                colors = ButtonDefaults.buttonColors(containerColor = accent)
             ) {
                 if (!launching) {
-                    MiniVectorIcon("play", Color.Black, Modifier.size(13.dp))
+                    MiniVectorIcon("play", launchFg, Modifier.size(13.dp))
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(
                     if (launching) (if (isId) "Menyiapkan..." else "Preparing...")
                     else (if (isId) "Mainkan" else "Launch"),
-                    color = Color.Black,
+                    color = launchFg,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 13.sp
                 )
@@ -630,14 +632,17 @@ private fun AddGameDialog(
                     onValueChange = { query = it.take(60) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    placeholder = { Text(if (isId) "Cari aplikasi..." else "Search apps...", color = TextMuted, fontSize = 13.sp) },
+                    label = { Text(if (isId) "Cari aplikasi" else "Search apps", fontSize = 11.sp) },
+                    placeholder = { Text(if (isId) "Nama aplikasi atau paket..." else "App or package name...", color = TextMuted, fontSize = 13.sp) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
+                            val clearDesc = if (isId) "Bersihkan pencarian" else "Clear search"
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(44.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .tactileClickable { query = "" },
+                                    .semantics { contentDescription = clearDesc }
+                                    .tactileClickable(role = Role.Button) { query = "" },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("✕", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -649,6 +654,8 @@ private fun AddGameDialog(
                         unfocusedTextColor = TextPrimary,
                         focusedBorderColor = theme.accent,
                         unfocusedBorderColor = theme.borderSubtle,
+                        focusedLabelColor = theme.accent,
+                        unfocusedLabelColor = TextSecondary,
                         cursorColor = theme.accent,
                         focusedContainerColor = theme.bgDark.copy(alpha = 0.6f),
                         unfocusedContainerColor = theme.bgDark.copy(alpha = 0.4f)
@@ -681,10 +688,11 @@ private fun AddGameDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 52.dp)
                                     .clip(RoundedCornerShape(11.dp))
                                     .background(theme.surfaceElevated)
                                     .border(1.dp, theme.borderSubtle.copy(alpha = 0.6f), RoundedCornerShape(11.dp))
-                                    .tactileClickable {
+                                    .tactileClickable(role = Role.Button) {
                                         GameLauncher.addManualGame(app.packageName)
                                         onAdded()
                                         onDismiss()
@@ -711,7 +719,7 @@ private fun AddGameDialog(
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(
                     onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                     shape = RoundedCornerShape(11.dp),
                     border = BorderStroke(1.dp, theme.borderSubtle)
                 ) {

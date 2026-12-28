@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -347,7 +348,7 @@ private fun IconPhotoCropDialog(
                 ) {
                     OutlinedButton(
                         onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                         shape = RoundedCornerShape(11.dp),
                         border = BorderStroke(1.dp, theme.borderSubtle)
                     ) {
@@ -357,7 +358,7 @@ private fun IconPhotoCropDialog(
                         onClick = {
                             onConfirm(boxSize.width.toFloat().coerceAtLeast(1f), scale, offsetX, offsetY)
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                         shape = RoundedCornerShape(11.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = accent)
                     ) {
@@ -497,7 +498,7 @@ fun AppIconPickerCard(
             Button(
                 enabled = !isProcessing,
                 onClick = { galleryPicker.launch("image/*") },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                 shape = RoundedCornerShape(11.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = accent)
             ) {
@@ -514,6 +515,7 @@ fun AppIconPickerCard(
                         AppIconManager.clearCustomPhoto(context)
                         customBmp = null
                     },
+                    modifier = Modifier.heightIn(min = 44.dp),
                     shape = RoundedCornerShape(11.dp),
                     border = BorderStroke(1.dp, theme.borderSubtle)
                 ) {
@@ -539,7 +541,7 @@ fun AppIconPickerCard(
                         Toast.LENGTH_LONG
                     ).show()
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                 shape = RoundedCornerShape(11.dp),
                 border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
             ) {

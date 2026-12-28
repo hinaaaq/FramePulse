@@ -151,8 +151,8 @@ class FramePulseWidgetProvider : AppWidgetProvider() {
                 val raw = batt?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
                 if (raw > 0) raw / 10f else latest.batteryTempC
             }.getOrDefault(latest.batteryTempC)
-            val tempText = if (tempC > 0f) String.format(Locale.US, "%.1f°C", tempC) else "—"
-            val tempCompact = if (tempC > 0f) String.format(Locale.US, "%.0f°C", tempC) else "—"
+            val tempText = if (tempC > 0f) String.format(Locale.US, "%.1f°C", tempC) else "--"
+            val tempCompact = if (tempC > 0f) String.format(Locale.US, "%.0f°C", tempC) else "--"
 
             val ramPct = runCatching {
                 val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
@@ -164,7 +164,7 @@ class FramePulseWidgetProvider : AppWidgetProvider() {
                         .coerceIn(0, 100)
                 } else 0
             }.getOrDefault(0)
-            val ramText = if (ramPct > 0) "$ramPct%" else "—"
+            val ramText = if (ramPct > 0) "$ramPct%" else "--"
 
             // Dynamic theme resources for Liquid Glass / Slate Dark / Frosted Light
             val rootBgRes = when (style) {
@@ -190,12 +190,12 @@ class FramePulseWidgetProvider : AppWidgetProvider() {
             }
 
             val primaryTextColor = if (style == 2) Color.parseColor("#0F172A") else Color.parseColor("#F8FAFC")
-            val secondaryTextColor = if (style == 2) Color.parseColor("#475569") else Color.parseColor("#CBD5E1")
-            val mutedTextColor = if (style == 2) Color.parseColor("#64748B") else Color.parseColor("#94A3B8")
+            val secondaryTextColor = if (style == 2) Color.parseColor("#334155") else Color.parseColor("#CBD5E1")
+            val mutedTextColor = if (style == 2) Color.parseColor("#475569") else Color.parseColor("#94A3B8")
             val statusColor = when {
-                running && style == 2 -> Color.parseColor("#059669")
+                running && style == 2 -> Color.parseColor("#047857")
                 running -> Color.parseColor("#34D399")
-                style == 2 -> Color.parseColor("#2563EB")
+                style == 2 -> Color.parseColor("#1D4ED8")
                 else -> Color.parseColor("#60A5FA")
             }
 

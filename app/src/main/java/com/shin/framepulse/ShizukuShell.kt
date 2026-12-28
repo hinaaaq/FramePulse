@@ -65,9 +65,9 @@ object ShizukuShell {
         }
         runCatching { Shizuku.requestPermission(requestCode) }
         return if (isId()) {
-            "Izin Shizuku diperlukan — ketuk Izinkan pada popup lalu coba lagi"
+            "Izin Shizuku diperlukan: ketuk Izinkan pada popup lalu coba lagi"
         } else {
-            "Shizuku permission needed — tap Allow on the prompt then try again"
+            "Shizuku permission needed: tap Allow on the prompt then try again"
         }
     }
 
@@ -77,7 +77,7 @@ object ShizukuShell {
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { context.startActivity(launchIntent) }
             if (notRunning) {
-                if (isId()) "Shizuku belum aktif — membuka aplikasi Shizuku..." else "Shizuku not active — opening Shizuku app..."
+                if (isId()) "Shizuku belum aktif: membuka aplikasi Shizuku..." else "Shizuku not active: opening Shizuku app..."
             } else {
                 if (isId()) "Membuka aplikasi Shizuku..." else "Opening Shizuku app..."
             }
@@ -86,7 +86,7 @@ object ShizukuShell {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             runCatching { context.startActivity(webIntent) }
-            if (isId()) "Shizuku belum terpasang — membuka halaman resmi..." else "Shizuku not installed — opening official page..."
+            if (isId()) "Shizuku belum terpasang: membuka halaman resmi..." else "Shizuku not installed: opening official page..."
         }
     }
 

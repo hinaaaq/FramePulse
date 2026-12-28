@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -83,7 +84,6 @@ object CapabilityEngine {
 fun CapabilityStatusCard(
     caps: DeviceCapabilities,
     accent: Color,
-    isId: Boolean = AppStrings.resolveLangCode() == "id",
     str: AppLocaleStrings = AppStrings.forLang(),
     onOpenSetup: () -> Unit
 ) {
@@ -134,17 +134,23 @@ fun CapabilityStatusCard(
 
         if (!caps.shizukuGranted) {
             Spacer(Modifier.height(9.dp))
-            Text(
-                text = str.enableShizukuHint,
-                color = TextSecondary,
-                fontSize = 11.sp,
-                lineHeight = 15.5.sp,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 44.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .tactileClickable { onOpenSetup() }
-                    .padding(vertical = 4.dp)
-            )
+                    .tactileClickable(role = androidx.compose.ui.semantics.Role.Button) { onOpenSetup() }
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Text(
+                    text = str.enableShizukuHint,
+                    color = accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 15.5.sp
+                )
+            }
         }
     }
 }
@@ -158,7 +164,7 @@ private fun CapabilityBadgeItem(
 ) {
     val theme = LocalAppTheme.current
     val color = if (active) accent else TextMuted
-    val symbol = if (active) "✓" else "—"
+    val symbol = if (active) "✓" else "-"
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))

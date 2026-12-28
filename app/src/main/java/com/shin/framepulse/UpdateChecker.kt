@@ -210,7 +210,7 @@ fun UpdateAvailableBanner(
     val theme = LocalAppTheme.current
     val isId = AppStrings.resolveLangCode() == "id"
     val metaParts = buildList {
-        add("${info.currentVersion} → ${info.latestVersion}")
+        add("${info.currentVersion} to ${info.latestVersion}")
         if (info.apkSizeLabel.isNotBlank()) add(info.apkSizeLabel)
         if (info.publishedDate.isNotBlank()) add(info.publishedDate)
     }
@@ -283,14 +283,14 @@ fun UpdateAvailableBanner(
                     )
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
 
-                Text(
-                    text = if (isId) "Lewati versi ${info.latestVersion} (jangan ingatkan lagi)" else "Skip ${info.latestVersion} (don't remind again)",
-                    color = TextSecondary.copy(alpha = 0.85f),
-                    fontSize = 11.sp,
+                Box(
                     modifier = Modifier
-                        .clickable {
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) {
                             Prefs.skippedUpdateVersion = info.latestVersion
                             Toast.makeText(
                                 context,
@@ -299,12 +299,22 @@ fun UpdateAvailableBanner(
                             ).show()
                             onDismiss()
                         }
-                        .padding(vertical = 2.dp)
-                )
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        text = if (isId) "Lewati versi ${info.latestVersion} (jangan ingatkan lagi)" else "Skip ${info.latestVersion} (don't remind again)",
+                        color = TextSecondary,
+                        fontSize = 11.sp
+                    )
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 44.dp)
+            ) {
                 Text(
                     text = if (isId) "Nanti" else "Later",
                     color = TextSecondary,
@@ -331,12 +341,13 @@ fun UpdateAvailableBanner(
                     }
                     onDismiss()
                 },
+                modifier = Modifier.heightIn(min = 44.dp),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = accent)
             ) {
                 Text(
                     text = "Download APK",
-                    color = Color.Black,
+                    color = contrastOn(accent),
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 12.sp
                 )

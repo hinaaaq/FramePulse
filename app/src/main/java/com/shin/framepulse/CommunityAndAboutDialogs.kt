@@ -332,6 +332,35 @@ fun saveFlexCardToGallery(
 }
 
 @Composable
+private fun LeaderboardInlineStat(
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            color = TextMuted,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = value,
+            color = valueColor,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            fontFamily = FontFamily.Monospace,
+            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
 fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -339,6 +368,8 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
     val isId = AppStrings.resolveLangCode() == "id"
     var entries by remember { mutableStateOf<List<LeaderboardEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var reloadTrigger by remember { mutableIntStateOf(0) }
     var submitting by remember { mutableStateOf(false) }
     var savingCard by remember { mutableStateOf(false) }
     var myRank by remember { mutableIntStateOf(0) }
@@ -355,9 +386,15 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
 
     val games = listOf("Valorant Mobile", "MLBB", "PUBG Mobile", "Free Fire", "HOK", "Genshin")
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(reloadTrigger) {
         loading = true
-        fetchLeaderboardTop().onSuccess { entries = it }
+        loadError = null
+        fetchLeaderboardTop()
+            .onSuccess { entries = it }
+            .onFailure { err ->
+                loadError = err.message?.take(72)?.ifBlank { null }
+                    ?: if (isId) "Tidak dapat terhubung ke server peringkat." else "Unable to reach the leaderboard server."
+            }
         loading = false
     }
 
@@ -382,8 +419,8 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.16f))
-                            .border(1.dp, EmeraldNeon.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                            .background(EmeraldNeon.copy(alpha = 0.14f))
+                            .border(1.dp, EmeraldNeon.copy(alpha = 0.36f), RoundedCornerShape(6.dp))
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text("VERIFIED", color = EmeraldNeon, fontWeight = FontWeight.ExtraBold, fontSize = 9.sp)
@@ -392,16 +429,16 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(Brush.horizontalGradient(listOf(Color(0xFFDC2626), Color(0xFFF59E0B))))
+                                .background(AmberVolt)
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
-                            Text("DEV", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 9.sp)
+                            Text("DEV", color = contrastOn(AmberVolt), fontWeight = FontWeight.ExtraBold, fontSize = 9.sp)
                         }
                     }
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    if (isId) "Anti-Cheat aktif: FPS & suhu dikunci otomatis dari hasil Benchmark Recorder."
+                    if (isId) "Anti-Cheat aktif: FPS & suhu dikunci langsung dari rekaman Benchmark Recorder."
                     else "Anti-Cheat active: FPS & thermals are locked directly from Benchmark Recorder sessions.",
                     color = TextSecondary,
                     fontSize = 11.sp,
@@ -435,8 +472,8 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(AmberVolt.copy(alpha = 0.08f))
-                            .border(1.dp, AmberVolt.copy(alpha = 0.38f), RoundedCornerShape(12.dp))
+                            .background(theme.surfaceElevated)
+                            .border(1.dp, theme.borderSubtle, RoundedCornerShape(12.dp))
                             .padding(12.dp)
                     ) {
                         Column {
@@ -464,9 +501,9 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(theme.bgDark.copy(alpha = 0.72f))
-                            .border(1.dp, EmeraldNeon.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
-                            .padding(10.dp)
+                            .background(theme.surfaceElevated)
+                            .border(1.dp, theme.borderSubtle, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -474,55 +511,55 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                "LOCKED BENCHMARK • ${activeBenchmark.timestamp}",
+                                "Benchmark • ${activeBenchmark.timestamp}",
                                 color = EmeraldNeon,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
+                                fontSize = 10.5.sp,
                                 fontFamily = FontFamily.Monospace
                             )
                             if (validSessions.size > 1) {
                                 TextButton(
                                     onClick = { selectedSessionIdx = (selectedSessionIdx + 1) % validSessions.size },
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                    modifier = Modifier.height(24.dp)
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier.heightIn(min = 44.dp)
                                 ) {
                                     Text(
-                                        "${if (isId) "Sesi" else "Run"} ${selectedSessionIdx + 1}/${validSessions.size} ↻",
+                                        "${if (isId) "Sesi" else "Run"} ${selectedSessionIdx + 1}/${validSessions.size}",
                                         color = theme.accent,
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            MetricStatBox(
+                            LeaderboardInlineStat(
                                 "AVG FPS",
                                 String.format(Locale.US, "%.1f", activeBenchmark.avgFps),
-                                EmeraldNeon,
+                                theme.accent,
                                 Modifier.weight(1f)
                             )
-                            MetricStatBox(
+                            LeaderboardInlineStat(
                                 "1% LOW",
                                 "${activeBenchmark.onePercentLowFps}",
-                                AmberVolt,
+                                TextPrimary,
                                 Modifier.weight(1f)
                             )
-                            MetricStatBox(
+                            LeaderboardInlineStat(
                                 "PEAK °C",
                                 String.format(Locale.US, "%.1f°", activeBenchmark.peakTempC),
-                                CyberCyan,
+                                if (activeBenchmark.peakTempC >= 42f) CrimsonAccent else TextPrimary,
                                 Modifier.weight(1f)
                             )
-                            MetricStatBox(
-                                "SRC",
+                            LeaderboardInlineStat(
+                                "SOURCE",
                                 "${activeBenchmark.durationSec}s ${activeBenchmark.sourceLabel}",
-                                PurpleGpu,
-                                Modifier.weight(1f)
+                                TextPrimary,
+                                Modifier.weight(1.1f)
                             )
                         }
                     }
@@ -535,7 +572,7 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                             val idx = (games.indexOf(selectedGame) + 1) % games.size
                             selectedGame = games[idx]
                         },
-                        modifier = Modifier.weight(1f).height(42.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, theme.borderSubtle)
                     ) {
@@ -555,8 +592,8 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                             if (email.isBlank()) {
                                 Toast.makeText(
                                     context,
-                                    if (isId) "Tautkan akun Google dulu di menu Akun / Setup untuk kirim skor"
-                                    else "Link a Google account in Setup first to submit verified scores",
+                                    if (isId) "Tautkan akun Google dulu di menu Setelan untuk kirim skor"
+                                    else "Link a Google account in Settings first to submit verified scores",
                                     Toast.LENGTH_LONG
                                 ).show()
                                 return@Button
@@ -567,9 +604,10 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                                     .onSuccess { (rank, list) ->
                                         myRank = rank
                                         entries = list
+                                        loadError = null
                                         Toast.makeText(
                                             context,
-                                            if (isId) "Skor terverifikasi masuk! Rank #$rank" else "Verified score submitted! Rank #$rank",
+                                            if (isId) "Skor terverifikasi masuk: Rank #$rank" else "Verified score submitted: Rank #$rank",
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     }
@@ -583,13 +621,13 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                                 submitting = false
                             }
                         },
-                        modifier = Modifier.height(42.dp),
+                        modifier = Modifier.heightIn(min = 44.dp),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = EmeraldNeon)
                     ) {
                         Text(
                             if (submitting) "..." else if (isId) "Kirim Skor" else "Submit Score",
-                            color = Color.Black,
+                            color = contrastOn(EmeraldNeon),
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 11.5.sp
                         )
@@ -597,6 +635,7 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                 }
 
                 Spacer(Modifier.height(6.dp))
+                val cardBtnBg = if (isOwner) AmberVolt else theme.accent
                 Button(
                     enabled = activeBenchmark != null && !savingCard,
                     onClick = {
@@ -624,8 +663,8 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                             Toast.makeText(
                                 context,
                                 if (ok) {
-                                    if (isId) "Flex Card disimpan ke Galeri (Pictures/FramePulse)!"
-                                    else "Flex Card saved to Gallery (Pictures/FramePulse)!"
+                                    if (isId) "Flex Card disimpan ke Galeri (Pictures/FramePulse)"
+                                    else "Flex Card saved to Gallery (Pictures/FramePulse)"
                                 } else {
                                     if (isId) "Gagal menyimpan kartu" else "Failed to save card"
                                 },
@@ -633,18 +672,16 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                             ).show()
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isOwner) AmberVolt else theme.accent
-                    )
+                    colors = ButtonDefaults.buttonColors(containerColor = cardBtnBg)
                 ) {
                     Text(
                         when {
-                            isOwner -> if (isId) "Simpan Flex Card (FOUNDER GOLD)" else "Save Flex Card (FOUNDER GOLD)"
+                            isOwner -> if (isId) "Simpan Flex Card (Founder Gold)" else "Save Flex Card (Founder Gold)"
                             else -> if (isId) "Simpan Flex Card ke Galeri (PNG)" else "Save Flex Card to Gallery (PNG)"
                         },
-                        color = Color.Black,
+                        color = contrastOn(cardBtnBg),
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 11.5.sp
                     )
@@ -652,126 +689,192 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
 
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    if (isId) "TOP RANKING GLOBAL" else "GLOBAL TOP RANKINGS",
+                    if (isId) "Peringkat Global Teratas" else "Global Top Rankings",
                     color = theme.accent,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 10.5.sp,
-                    letterSpacing = 0.5.sp
+                    fontSize = 11.sp
                 )
                 Spacer(Modifier.height(6.dp))
 
-                if (loading) {
-                    Box(modifier = Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = theme.accent, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+                when {
+                    loading -> {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 84.dp)
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = theme.accent,
+                                strokeWidth = 2.2.dp,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                if (isId) "Memuat peringkat global..." else "Loading global rankings...",
+                                color = TextSecondary,
+                                fontSize = 11.5.sp
+                            )
+                        }
                     }
-                } else if (entries.isEmpty()) {
-                    Text(
-                        if (isId) "Belum ada skor. Jadilah Rank #1 pertama!" else "No scores yet. Claim Rank #1!",
-                        color = TextSecondary,
-                        fontSize = 11.5.sp
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.heightIn(max = 200.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        itemsIndexed(
-                            items = entries,
-                            key = { idx, item -> "${item.nickname}_${item.game}_$idx" }
-                        ) { idx, item ->
-                            val rankColor = when (idx) {
-                                0 -> AmberVolt
-                                1 -> Color(0xFFE2E8F0)
-                                2 -> Color(0xFFFB923C)
-                                else -> TextSecondary
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(if (item.isOwner) Color(0xFF2B161B) else theme.surfaceElevated)
-                                    .border(
-                                        width = 1.dp,
-                                        color = when {
-                                            item.isOwner -> AmberVolt.copy(alpha = 0.7f)
-                                            idx == 0 -> AmberVolt.copy(alpha = 0.4f)
-                                            else -> theme.borderSubtle
-                                        },
-                                        shape = RoundedCornerShape(11.dp)
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                    loadError != null -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(theme.surfaceElevated)
+                                .border(1.dp, CrimsonAccent.copy(alpha = 0.42f), RoundedCornerShape(11.dp))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                if (isId) "Gagal memuat peringkat: $loadError"
+                                else "Failed to load rankings: $loadError",
+                                color = TextPrimary,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp
+                            )
+                            OutlinedButton(
+                                onClick = { reloadTrigger++ },
+                                modifier = Modifier.heightIn(min = 44.dp),
+                                shape = RoundedCornerShape(9.dp),
+                                border = BorderStroke(1.dp, theme.accent.copy(alpha = 0.5f))
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(30.dp)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(if (idx < 3) rankColor.copy(alpha = 0.14f) else Color.Transparent)
-                                        .padding(vertical = 2.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        "#${idx + 1}",
-                                        color = rankColor,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 11.5.sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
+                                Text(
+                                    if (isId) "Coba Lagi" else "Retry",
+                                    color = theme.accent,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                        }
+                    }
+                    entries.isEmpty() -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(theme.surfaceElevated)
+                                .border(1.dp, theme.borderSubtle, RoundedCornerShape(11.dp))
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                if (isId) "Belum ada skor tercatat. Rekam sesi 15+ detik di tab Monitor lalu ketuk Kirim Skor."
+                                else "No scores recorded yet. Record a 15s+ session in Monitor and tap Submit Score.",
+                                color = TextSecondary,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
+                    else -> {
+                        LazyColumn(
+                            modifier = Modifier.heightIn(max = 200.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            itemsIndexed(
+                                items = entries,
+                                key = { idx, item -> "${item.nickname}_${item.game}_$idx" }
+                            ) { idx, item ->
+                                val rankColor = when (idx) {
+                                    0 -> AmberVolt
+                                    1 -> Color(0xFFE2E8F0)
+                                    2 -> Color(0xFFFDBA74)
+                                    else -> TextSecondary
                                 }
-                                Spacer(Modifier.width(8.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(if (item.isOwner) Color(0xFF2B161B) else theme.surfaceElevated)
+                                        .border(
+                                            width = 1.dp,
+                                            color = when {
+                                                item.isOwner -> AmberVolt.copy(alpha = 0.7f)
+                                                idx == 0 -> AmberVolt.copy(alpha = 0.4f)
+                                                else -> theme.borderSubtle
+                                            },
+                                            shape = RoundedCornerShape(11.dp)
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(30.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(if (idx < 3) rankColor.copy(alpha = 0.14f) else Color.Transparent)
+                                            .padding(vertical = 2.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Text(
-                                            item.nickname,
-                                            color = TextPrimary,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp,
+                                            "#${idx + 1}",
+                                            color = rankColor,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 11.5.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(
+                                                item.nickname,
+                                                color = TextPrimary,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (item.isOwner) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(4.dp))
+                                                        .background(AmberVolt)
+                                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                                ) {
+                                                    Text("OWNER", color = contrastOn(AmberVolt), fontWeight = FontWeight.ExtraBold, fontSize = 9.sp)
+                                                }
+                                            }
+                                        }
+                                        val srcTag = if (item.source.isNotBlank()) " • ${item.source}" else ""
+                                        Text(
+                                            "${item.game} • ${item.device}$srcTag",
+                                            color = TextSecondary,
+                                            fontSize = 10.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        if (item.isOwner) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(4.dp))
-                                                    .background(Brush.horizontalGradient(listOf(Color(0xFFDC2626), Color(0xFFF59E0B))))
-                                                    .padding(horizontal = 5.dp, vertical = 1.dp)
-                                            ) {
-                                                Text("OWNER", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 9.sp)
-                                            }
-                                        }
                                     }
-                                    val srcTag = if (item.source.isNotBlank()) " • ${item.source}" else ""
-                                    Text(
-                                        "${item.game} • ${item.device}$srcTag",
-                                        color = TextSecondary,
-                                        fontSize = 10.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Spacer(Modifier.width(6.dp))
-                                Column(horizontalAlignment = Alignment.End) {
-                                    val lowTxt = if (item.onePctLow > 0) " (${item.onePctLow})" else ""
-                                    Text(
-                                        "${item.avgFps} FPS$lowTxt",
-                                        color = EmeraldNeon,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.5.sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                    Text(
-                                        "${item.tempC}°C • ${item.score} pts",
-                                        color = TextSecondary,
-                                        fontSize = 9.5.sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        val lowTxt = if (item.onePctLow > 0) " (${item.onePctLow})" else ""
+                                        Text(
+                                            "${item.avgFps} FPS$lowTxt",
+                                            color = EmeraldNeon,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.5.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                        Text(
+                                            "${item.tempC}°C • ${item.score} pts",
+                                            color = TextSecondary,
+                                            fontSize = 9.5.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                ) {
                     Text(if (isId) "Tutup" else "Close", color = TextSecondary, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -787,8 +890,8 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
     val appVer = remember {
         runCatching {
             @Suppress("DEPRECATION")
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.3.1"
-        }.getOrDefault("1.3.1")
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.4.1"
+        }.getOrDefault("1.4.1")
     }
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -818,14 +921,14 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Brush.horizontalGradient(listOf(Color(0xFFDC2626), Color(0xFFF59E0B))))
+                            .background(AmberVolt)
                             .padding(horizontal = 10.dp, vertical = 3.dp)
                     ) {
-                        Text("VERIFIED OWNER / DEV PRIVILEGE", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
+                        Text("VERIFIED OWNER / DEV", color = contrastOn(AmberVolt), fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
                     }
                 } else {
                     Text(
-                        "100% Free Shizuku Telemetry & Thermal Engine",
+                        "Free Shizuku Telemetry & Thermal Engine",
                         color = theme.accent,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold
@@ -844,7 +947,7 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
                 ) {
                     Text("Developer: Shin (hinaaaq)", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Text("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})", color = TextSecondary, fontSize = 11.sp)
-                    Text("Engine: SurfaceFlinger • Shizuku UID 2000 • 100% Free", color = TextSecondary, fontSize = 11.sp)
+                    Text("Engine: SurfaceFlinger • Shizuku UID 2000 • Free", color = TextSecondary, fontSize = 11.sp)
                 }
 
                 Spacer(Modifier.height(12.dp))
@@ -861,7 +964,7 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
                             ).show()
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                     shape = RoundedCornerShape(11.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = AmberVolt)
                 ) {
@@ -886,7 +989,7 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
                             ).show()
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                     shape = RoundedCornerShape(11.dp),
                     border = BorderStroke(1.dp, theme.borderSubtle)
                 ) {
@@ -898,7 +1001,10 @@ fun AboutAppDialog(isOwner: Boolean, onDismiss: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(6.dp))
-                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                ) {
                     Text(if (isId) "Tutup" else "Close", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }

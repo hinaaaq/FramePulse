@@ -1,9 +1,11 @@
 package com.shin.framepulse
 
+import android.provider.Settings
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -64,6 +66,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -82,18 +87,29 @@ val CardSurface = Color(0xFF0D1526)
 val CardSurfaceHigh = Color(0xFF131E35)
 val CardBorder = Color(0xFF1D2C47)
 val CyberCyan = Color(0xFF38BDF8)
-val EmeraldNeon = Color(0xFF10B981)
-val CrimsonAccent = Color(0xFFF43F5E)
+val EmeraldNeon = Color(0xFF34D399)
+val CrimsonAccent = Color(0xFFFB7185)
 val AmberVolt = Color(0xFFFBBF24)
-val VioletHyper = Color(0xFFA855F7)
+val VioletHyper = Color(0xFFC084FC)
 val PurpleGpu = Color(0xFFC084FC)
 val PinkRam = Color(0xFFF472B6)
 val TextPrimary = Color(0xFFF8FAFC)
-val TextSecondary = Color(0xFF94A3B8)
-val TextMuted = Color(0xFF64748B)
+val TextSecondary = Color(0xFFB0BEC5)
+val TextMuted = Color(0xFF94A3B8)
 
-/** Returns high-contrast foreground color (ink or white) for any accent/surface background. */
-fun contrastOn(bg: Color): Color = if (bg.luminance() > 0.36f) Color(0xFF060A12) else Color(0xFFF8FAFC)
+/** Returns WCAG AA-compliant foreground color (ink or white) for any accent/surface background. */
+fun contrastOn(bg: Color): Color = if (bg.luminance() > 0.18f) Color(0xFF060A12) else Color(0xFFF8FAFC)
+
+/** Reads Android system Remove Animations setting (`ANIMATOR_DURATION_SCALE == 0f`). */
+@Composable
+fun rememberReducedMotion(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        }.getOrDefault(false)
+    }
+}
 
 fun buildFramePulseTypography(baseFont: FontFamily = FontFamily.SansSerif): Typography = Typography(
     titleLarge = TextStyle(
@@ -147,31 +163,31 @@ fun FramePulseLogoMark(accent: Color, modifier: Modifier = Modifier.size(34.dp))
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-        Canvas(modifier = Modifier.size(22.dp)) {
-            val w = size.width
-            val h = size.height
-            drawRoundRect(
-                color = accent.copy(alpha = 0.75f),
-                topLeft = Offset(w * 0.08f, h * 0.08f),
-                size = Size(w * 0.84f, h * 0.84f),
-                cornerRadius = CornerRadius(w * 0.22f, w * 0.22f),
-                style = Stroke(width = 1.5.dp.toPx(), join = StrokeJoin.Round)
-            )
-            val pulse = Path().apply {
-                moveTo(w * 0.20f, h * 0.54f)
-                lineTo(w * 0.34f, h * 0.54f)
-                lineTo(w * 0.44f, h * 0.28f)
-                lineTo(w * 0.55f, h * 0.74f)
-                lineTo(w * 0.65f, h * 0.43f)
-                lineTo(w * 0.72f, h * 0.54f)
-                lineTo(w * 0.82f, h * 0.54f)
+            Canvas(modifier = Modifier.size(22.dp)) {
+                val w = size.width
+                val h = size.height
+                drawRoundRect(
+                    color = accent.copy(alpha = 0.75f),
+                    topLeft = Offset(w * 0.08f, h * 0.08f),
+                    size = Size(w * 0.84f, h * 0.84f),
+                    cornerRadius = CornerRadius(w * 0.22f, w * 0.22f),
+                    style = Stroke(width = 1.5.dp.toPx(), join = StrokeJoin.Round)
+                )
+                val pulse = Path().apply {
+                    moveTo(w * 0.20f, h * 0.54f)
+                    lineTo(w * 0.34f, h * 0.54f)
+                    lineTo(w * 0.44f, h * 0.28f)
+                    lineTo(w * 0.55f, h * 0.74f)
+                    lineTo(w * 0.65f, h * 0.43f)
+                    lineTo(w * 0.72f, h * 0.54f)
+                    lineTo(w * 0.82f, h * 0.54f)
+                }
+                drawPath(
+                    path = pulse,
+                    color = accent,
+                    style = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
             }
-            drawPath(
-                path = pulse,
-                color = accent,
-                style = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-        }
         }
     }
 }
@@ -214,7 +230,7 @@ fun SegmentedSubTabBar(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 34.dp)
+                    .heightIn(min = 44.dp)
                     .clip(RoundedCornerShape(9.dp))
                     .background(pillBg)
                     .border(
@@ -222,7 +238,8 @@ fun SegmentedSubTabBar(
                         color = pillBorder,
                         shape = RoundedCornerShape(9.dp)
                     )
-                    .tactileClickable(pressedScale = 0.96f) { onSelect(idx) }
+                    .semantics { this.selected = selected }
+                    .tactileClickable(pressedScale = 0.96f, role = Role.Tab) { onSelect(idx) }
                     .padding(horizontal = 8.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -240,18 +257,20 @@ fun SegmentedSubTabBar(
 }
 
 /**
- * Emil Kowalski-inspired tactile spring press feedback:
- * subtle 0.97f compression on press with fast, critically-damped recovery.
+ * Tactile spring press feedback with Material focus/ripple indication and reduced-motion support.
  */
 fun Modifier.tactileClickable(
     enabled: Boolean = true,
     pressedScale: Float = 0.97f,
+    role: Role? = null,
+    onClickLabel: String? = null,
     onClick: () -> Unit
 ): Modifier = composed {
+    val reducedMotion = rememberReducedMotion()
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) pressedScale else 1f,
+        targetValue = if (pressed && enabled && !reducedMotion) pressedScale else 1f,
         animationSpec = spring(
             dampingRatio = 0.72f,
             stiffness = 620f
@@ -265,8 +284,10 @@ fun Modifier.tactileClickable(
         }
         .clickable(
             interactionSource = interactionSource,
-            indication = null,
+            indication = LocalIndication.current,
             enabled = enabled,
+            onClickLabel = onClickLabel,
+            role = role,
             onClick = onClick
         )
 }
@@ -338,16 +359,8 @@ fun SectionTitle(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (iconType != null) {
-                Box(
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(accent.copy(alpha = 0.11f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    MiniVectorIcon(type = iconType, tint = accent, modifier = Modifier.size(15.dp))
-                }
-                Spacer(Modifier.width(9.dp))
+                MiniVectorIcon(type = iconType, tint = accent, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
             }
             Text(
                 text = title,
@@ -363,9 +376,9 @@ fun SectionTitle(
             Spacer(Modifier.width(8.dp))
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(7.dp))
+                    .clip(RoundedCornerShape(6.dp))
                     .background(accent.copy(alpha = 0.11f))
-                    .border(0.8.dp, accent.copy(alpha = 0.24f), RoundedCornerShape(7.dp))
+                    .border(0.8.dp, accent.copy(alpha = 0.24f), RoundedCornerShape(6.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(
@@ -383,7 +396,8 @@ fun SectionTitle(
 
 @Composable
 fun StatusDotPill(label: String, color: Color, pulsing: Boolean = false) {
-    val dotAlphaState = if (pulsing) {
+    val reducedMotion = rememberReducedMotion()
+    val dotAlphaState = if (pulsing && !reducedMotion) {
         val infinite = rememberInfiniteTransition(label = "dot_pulse")
         infinite.animateFloat(
             initialValue = 0.32f,
@@ -400,9 +414,9 @@ fun StatusDotPill(label: String, color: Color, pulsing: Boolean = false) {
 
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(99.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(color.copy(alpha = 0.12f))
-            .border(1.dp, color.copy(alpha = 0.32f), RoundedCornerShape(99.dp))
+            .border(1.dp, color.copy(alpha = 0.28f), RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -410,7 +424,6 @@ fun StatusDotPill(label: String, color: Color, pulsing: Boolean = false) {
             modifier = Modifier
                 .size(6.dp)
                 .graphicsLayer {
-                    // Deferred to GPU/RenderThread — zero recompositions per second at 90Hz!
                     alpha = dotAlphaState?.value ?: 1f
                 }
                 .clip(CircleShape)
@@ -463,7 +476,7 @@ fun PillChip(
 
     Row(
         modifier = modifier
-            .heightIn(min = 38.dp)
+            .heightIn(min = 44.dp)
             .clip(shape)
             .drawBehind {
                 val r = 11.dp.toPx()
@@ -478,7 +491,8 @@ fun PillChip(
                     style = Stroke(width = sw)
                 )
             }
-            .tactileClickable(pressedScale = 0.96f, onClick = onClick)
+            .semantics { this.selected = selected }
+            .tactileClickable(pressedScale = 0.96f, role = Role.Button, onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
@@ -520,7 +534,7 @@ fun SmoothMetricBar(
         ),
         label = "metric_bar"
     )
-    // Pure Draw-phase rendering: zero Measure/Layout passes across all 11 live bars on Monitor tab!
+    // Draw-phase progress bar avoids measure/layout passes on 500ms telemetry ticks.
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -722,9 +736,9 @@ fun HudLivePreviewBox(
     val previewWeight = if (fontStyle == Prefs.FONT_TECH) FontWeight.Normal else FontWeight.Bold
 
     val fpsColor = when {
-        telemetry.fps >= 50 -> Color(0xFF22C55E)
-        telemetry.fps >= 30 -> Color(0xFFFACC15)
-        else -> Color(0xFFEF4444)
+        telemetry.fps >= 50 -> EmeraldNeon
+        telemetry.fps >= 30 -> AmberVolt
+        else -> CrimsonAccent
     }
 
     val theme = LocalAppTheme.current
@@ -733,14 +747,14 @@ fun HudLivePreviewBox(
             if (sFps) add(Triple("", "${telemetry.fps}FPS", fpsColor))
             if (sTemp) add(Triple("", String.format(Locale.US, "%.1f°", telemetry.batteryTempC), accent))
             if (sCpu) add(Triple("C ", "${telemetry.cpuLoadPercent}%", TextPrimary))
-            if (sGpu && telemetry.gpuLoadPercent != null) add(Triple("G ", "${telemetry.gpuLoadPercent}%", PurpleGpu))
-            if (sBatt) add(Triple("", "${telemetry.batteryPercent}%", EmeraldNeon))
+            if (sGpu && telemetry.gpuLoadPercent != null) add(Triple("G ", "${telemetry.gpuLoadPercent}%", accent))
+            if (sBatt) add(Triple("", "${telemetry.batteryPercent}%", TextPrimary))
             if (sPing) {
                 val pCol = when {
                     telemetry.pingMs < 0 -> TextSecondary
-                    telemetry.pingMs <= 60 -> Color(0xFF22C55E)
-                    telemetry.pingMs <= 120 -> Color(0xFFFACC15)
-                    else -> Color(0xFFEF4444)
+                    telemetry.pingMs <= 60 -> EmeraldNeon
+                    telemetry.pingMs <= 120 -> AmberVolt
+                    else -> CrimsonAccent
                 }
                 add(Triple("", if (telemetry.pingMs >= 0) "${telemetry.pingMs}ms" else "--", pCol))
             }
@@ -753,17 +767,25 @@ fun HudLivePreviewBox(
                 add(Triple("FPS ", "${telemetry.fps}$lowPart$ft", fpsColor))
             }
             if (sCpu) add(Triple("CPU ", "${telemetry.cpuLoadPercent}%", TextPrimary))
-            if (sClock) add(Triple("CLK ", String.format(Locale.US, "%.2fG", telemetry.cpuMaxGhz), Color(0xFFCBD5E1)))
-            if (sGpu) add(Triple("GPU ", telemetry.gpuLoadPercent?.let { "$it%" } ?: "N/A", PurpleGpu))
-            if (sRam) add(Triple("RAM ", String.format(Locale.US, "%.1fG", telemetry.ramUsedGb), PinkRam))
+            if (sClock) add(Triple("CLK ", String.format(Locale.US, "%.2fG", telemetry.cpuMaxGhz), TextPrimary))
+            if (sGpu) add(Triple("GPU ", telemetry.gpuLoadPercent?.let { "$it%" } ?: "N/A", accent))
+            if (sRam) add(Triple("RAM ", String.format(Locale.US, "%.1fG", telemetry.ramUsedGb), TextPrimary))
             if (sTemp) add(Triple("TMP ", String.format(Locale.US, "%.1f°C", telemetry.batteryTempC), accent))
-            if (sBatt) add(Triple("BAT ", "${telemetry.batteryPercent}%", EmeraldNeon))
+            if (sBatt) add(Triple("BAT ", "${telemetry.batteryPercent}%", TextPrimary))
             if (sWatt) {
                 val sign = if (telemetry.isCharging) "+" else "-"
                 add(Triple("PWR ", String.format(Locale.US, "%s%.1fW", sign, telemetry.powerWatts), if (telemetry.isCharging) EmeraldNeon else AmberVolt))
             }
-            if (sNet) add(Triple("NET ", "↓${telemetry.netDownKbps.toInt()}K", EmeraldNeon))
-            if (sPing) add(Triple("PING ", if (telemetry.pingMs >= 0) "${telemetry.pingMs}ms ±${telemetry.jitterMs.coerceAtLeast(0)}" else "--", EmeraldNeon))
+            if (sNet) add(Triple("NET ", "↓${telemetry.netDownKbps.toInt()}K", TextPrimary))
+            if (sPing) {
+                val pCol = when {
+                    telemetry.pingMs < 0 -> TextSecondary
+                    telemetry.pingMs <= 60 -> EmeraldNeon
+                    telemetry.pingMs <= 120 -> AmberVolt
+                    else -> CrimsonAccent
+                }
+                add(Triple("PING ", if (telemetry.pingMs >= 0) "${telemetry.pingMs}ms ±${telemetry.jitterMs.coerceAtLeast(0)}" else "--", pCol))
+            }
         }
     }.ifEmpty { listOf(Triple("FPS ", "${telemetry.fps}", fpsColor)) }
 
@@ -792,28 +814,9 @@ fun HudLivePreviewBox(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF0A1426), Color(0xFF132238), Color(0xFF080F1E))
-                )
-            )
+            .background(theme.bgDark)
             .border(1.dp, theme.borderSubtle, RoundedCornerShape(14.dp))
     ) {
-        // Subtle simulated tactical game-backdrop grid
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val step = 22.dp.toPx()
-            var x = step
-            while (x < size.width) {
-                drawLine(Color.White.copy(alpha = 0.035f), Offset(x, 0f), Offset(x, size.height), 1f)
-                x += step
-            }
-            var y = step
-            while (y < size.height) {
-                drawLine(Color.White.copy(alpha = 0.035f), Offset(0f, y), Offset(size.width, y), 1f)
-                y += step
-            }
-        }
-
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -840,17 +843,6 @@ fun HudLivePreviewBox(
                     .padding(horizontal = hPad, vertical = vPad),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if ((hudStyle == Prefs.STYLE_GLASS || hudStyle == Prefs.STYLE_DECK) && effectiveAlpha > 0.08f) {
-                    Box(
-                        modifier = Modifier
-                            .width(3.dp)
-                            .fillMaxHeight()
-                            .padding(vertical = 2.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(accent)
-                    )
-                    Spacer(Modifier.width(7.dp))
-                }
                 if (hudStyle == Prefs.STYLE_PILL) {
                     Box(
                         modifier = Modifier
@@ -864,11 +856,10 @@ fun HudLivePreviewBox(
                 Column {
                     if (hudStyle == Prefs.STYLE_DECK) {
                         Text(
-                            text = "FRAMEPULSE • SURFACEFLINGER",
+                            text = "FramePulse • SurfaceFlinger",
                             color = accent,
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.7.sp
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold
                         )
                         Spacer(Modifier.height(3.dp))
                         Box(
@@ -1037,7 +1028,6 @@ fun MiniVectorIcon(type: String, tint: Color, modifier: Modifier = Modifier.size
                 drawPath(dn, color = tint, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             "wifi" -> {
-                // Lucide-style Wi-Fi arcs
                 drawArc(
                     color = tint.copy(alpha = 0.45f),
                     startAngle = 225f,
@@ -1145,7 +1135,6 @@ fun MiniVectorIcon(type: String, tint: Color, modifier: Modifier = Modifier.size
                 drawPath(shield, color = tint, style = Stroke(sw, join = StrokeJoin.Round))
             }
             else -> {
-                // shield / studio default
                 drawCircle(tint, radius = w * 0.34f, style = Stroke(sw))
                 drawCircle(tint, radius = w * 0.12f)
             }
@@ -1156,8 +1145,9 @@ fun MiniVectorIcon(type: String, tint: Color, modifier: Modifier = Modifier.size
 @Suppress("ModifierParameter")
 @Composable
 fun NavVectorIcon(index: Int, tint: Color, selected: Boolean = false, modifier: Modifier = Modifier.size(21.dp)) {
+    val reducedMotion = rememberReducedMotion()
     val iconScale by animateFloatAsState(
-        targetValue = if (selected) 1.09f else 1f,
+        targetValue = if (selected && !reducedMotion) 1.09f else 1f,
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 520f),
         label = "nav_icon_scale"
     )
@@ -1172,7 +1162,6 @@ fun NavVectorIcon(index: Int, tint: Color, selected: Boolean = false, modifier: 
         val sw = (if (selected) 2.2f else 1.8f).dp.toPx()
         when (index) {
             0 -> {
-                // Pulse Wave (Monitor)
                 if (selected) {
                     drawCircle(tint.copy(alpha = 0.16f), radius = w * 0.48f)
                 }
@@ -1188,7 +1177,6 @@ fun NavVectorIcon(index: Int, tint: Color, selected: Boolean = false, modifier: 
                 drawPath(p, color = tint, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             1 -> {
-                // HUD Sliders (Studio)
                 val ys = listOf(0.26f, 0.52f, 0.78f)
                 val knobs = listOf(0.35f, 0.70f, 0.45f)
                 ys.forEachIndexed { idx, yf ->
@@ -1198,7 +1186,6 @@ fun NavVectorIcon(index: Int, tint: Color, selected: Boolean = false, modifier: 
                 }
             }
             2 -> {
-                // CPU Chip (Sensors)
                 if (selected) {
                     drawRoundRect(
                         color = tint.copy(alpha = 0.22f),
@@ -1229,7 +1216,6 @@ fun NavVectorIcon(index: Int, tint: Color, selected: Boolean = false, modifier: 
                 }
             }
             4 -> {
-                // Gamepad (Games launcher)
                 val body = Path().apply {
                     moveTo(w * 0.22f, h * 0.32f)
                     lineTo(w * 0.78f, h * 0.32f)
@@ -1248,7 +1234,6 @@ fun NavVectorIcon(index: Int, tint: Color, selected: Boolean = false, modifier: 
                 drawCircle(tint, radius = w * 0.045f, center = Offset(w * 0.73f, h * 0.54f))
             }
             else -> {
-                // Shield / Diagnostics (Setup)
                 val shield = Path().apply {
                     moveTo(w * 0.5f, h * 0.10f)
                     lineTo(w * 0.84f, h * 0.24f)

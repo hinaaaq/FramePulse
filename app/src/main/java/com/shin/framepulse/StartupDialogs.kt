@@ -28,8 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -62,26 +60,17 @@ fun FirstLaunchLanguageScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             FramePulseLogoMark(accent = theme.accent, modifier = Modifier.size(48.dp))
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             Text(
-                text = "FRAMEPULSE",
-                color = theme.accent,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.ExtraBold,
-                fontFamily = FontFamily.Monospace,
-                letterSpacing = 1.6.sp
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Choose Your Language",
+                text = "Choose Language for FramePulse",
                 color = TextPrimary,
-                fontSize = 22.sp,
+                fontSize = 21.sp,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Select your preferred language for FramePulse. You can change this anytime in Setup.",
+                text = "Select your preferred interface language. You can change this anytime in Settings.",
                 color = TextSecondary,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
@@ -98,7 +87,7 @@ fun FirstLaunchLanguageScreen(
             ) {
                 Text(
                     text = "English",
-                    color = Color.Black,
+                    color = contrastOn(theme.accent),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -129,60 +118,59 @@ fun FirstLaunchLanguageScreen(
 @Composable
 fun WhatsNewUpdateDialog(
     versionName: String,
-    isId: Boolean,
     onDismiss: () -> Unit
 ) {
     val lang = AppStrings.resolveLangCode()
     val title = when (lang) {
         "id" -> "Baru di v$versionName"
-        "ja" -> "v$versionName の新機能と修正"
+        "ja" -> "v$versionName の更新内容"
         "es" -> "Novedades en v$versionName"
         "pt" -> "Novidades na v$versionName"
         else -> "What's New in v$versionName"
     }
     val subtitle = when (lang) {
-        "id" -> "FramePulse diperbarui dengan tampilan baru, widget Liquid Glass, dan perbaikan menyeluruh:"
-        "ja" -> "新しいデザイン、Liquid Glassウィジェット、各種不具合修正が含まれています:"
-        "es" -> "FramePulse se actualizó con nuevo diseño, widgets Liquid Glass y correcciones:"
-        "pt" -> "O FramePulse foi atualizado com novo visual, widgets Liquid Glass e correções:"
-        else -> "FramePulse has been updated with a cleaner design, Liquid Glass widgets, and core fixes:"
+        "id" -> "Pembaruan aksesibilitas, kalibrasi kontras WCAG AA, widget Liquid Glass, dan perbaikan inti:"
+        "ja" -> "アクセシビリティ強化、WCAG AAコントラスト調整、Liquid Glassウィジェット、各種修正:"
+        "es" -> "Mejoras de accesibilidad, contraste WCAG AA, widgets Liquid Glass y correcciones:"
+        "pt" -> "Melhorias de acessibilidade, contraste WCAG AA, widgets Liquid Glass e correções:"
+        else -> "Accessibility upgrades, WCAG AA contrast calibration, Liquid Glass widgets, and core fixes:"
     }
     val theme = LocalAppTheme.current
     val items = when (lang) {
         "id" -> listOf(
-            "• Widget Layar Utama Bebas Ukuran (1×1–4×2) & Liquid Glass: 5 layout responsif dengan 3 gaya (Liquid Glass, Slate Gelap, Kaca Terang), animasi ripple, status live, dan bar RAM.",
-            "• Ikon Custom dari Galeri + Crop Interaktif: Pilih foto langsung, atur posisi/zoom (pinch & slider) dengan perbaikan rotasi EXIF, lalu pasang ke Layar Utama dan logo app.",
-            "• Desain Slate Clean & Navigasi Sub-Tab: Tema default lebih tenang, kartu 2 kolom seimbang, sub-tab rapi di Monitor/Aplikasi/Setelan, dan terjemahan penuh 5 bahasa (EN, ID, JA, ES, PT).",
-            "• Perbaikan Widget & One UI: Fix pratinjau pin widget One UI, fix teks numpuk di ukuran kecil, fix race condition tombol HUD widget, serta sinkronisasi otomatis tiap 15 detik.",
-            "• Stabilitas Inti, Rotasi & Backend: Simpan state tab saat rotasi layar, fix ShizukuShell/PingProbe/NetworkStabilizer, fallback ekspor PNG Android 8–9, dan hardening Leaderboard Worker."
+            "• Seluruh 9 tema aplikasi dan widget Kaca Terang kini dikalibrasi memenuhi standar kontras teks WCAG AA (4.5:1+).",
+            "• Area sentuh minimum 44dp, dukungan TalkBack/fokus keyboard, serta penghormatan setelan sistem kurangi animasi.",
+            "• Peringkat Global kini dilengkapi indikator pemuatan jelas dan tombol coba lagi saat jaringan gagal.",
+            "• Widget layar utama bebas ukuran (1×1 sampai 4×2) dengan gaya Liquid Glass, Slate Gelap, dan Kaca Terang.",
+            "• Ikon custom dari foto galeri dengan pemotong interaktif, koreksi rotasi EXIF, dan 5 bahasa penuh."
         )
         "ja" -> listOf(
-            "• リサイズ対応ウィジェット (1×1〜4×2) & Liquid Glass: 5段階のレスポンシブ配置と3スタイル（Liquid Glass / ダーク / フロストライト）、ライブ状態表示、RAMバーを搭載。",
-            "• ギャラリー写真アイコン & 切り抜き編集: EXIF回転補正付きでドラッグ・ピンチ・スライダーによる切り抜き調整に対応し、ホーム画面ショートカットとアプリ内ロゴへ反映。",
-            "• Slate Clean UI & サブタブ構成: 落ち着いた標準テーマ、均等な2列カード、サブタブによる整理、5言語（EN/ID/JA/ES/PT）完全ローカライズ。",
-            "• ウィジェット & One UI修正: One UIピン留めプレビュー失敗、小サイズでの文字重なり、HUD切替競合を修正し、15秒ごとの自動同期を追加。",
-            "• コア安定性 & セキュリティ強化: 画面回転時のタブ状態保持、ShizukuShell/PingProbe/NetworkStabilizer修正、Android 8–9 PNG出力対応、Worker検証強化。"
+            "• 全9テーマとフロストライトウィジェットの配色がWCAG AA文字コントラスト基準（4.5:1以上）に準拠しました。",
+            "• 最小44dpのタップ領域、キーボードフォーカス表示、システムのアニメーション無効設定に対応しました。",
+            "• グローバルランキングの読み込み表示と通信エラー時の再試行ボタンを追加しました。",
+            "• 1×1から4×2までリサイズ可能なLiquid Glass / ダーク / フロストライトのホームウィジェットを搭載。",
+            "• EXIF回転補正付きのギャラリー写真アイコン切り抜き機能と5言語ローカライズを収録。"
         )
         "es" -> listOf(
-            "• Widget redimensionable (1×1–4×2) y Liquid Glass: 5 diseños adaptativos con 3 estilos (Liquid Glass, Oscuro, Claro), animaciones ripple, estado en vivo y barra de RAM.",
-            "• Icono personalizado con recorte interactivo: Elige fotos de tu galería con corrección EXIF, ajusta zoom/posición y fíjalo en tu Pantalla de Inicio y cabecera.",
-            "• Tema Slate Clean y sub-pestañas: Diseño más limpio y equilibrado, navegación dividida en sub-pestañas y traducción completa a 5 idiomas (EN, ID, JA, ES, PT).",
-            "• Correcciones de widget y One UI: Solucionada la vista previa al fijar en One UI, superposición de texto en tamaños pequeños, condición de carrera al activar HUD y sincronización cada 15 s.",
-            "• Estabilidad del núcleo y Worker: Estado de pestañas conservado al rotar, correcciones en ShizukuShell/PingProbe/NetworkStabilizer, exportación PNG en Android 8–9 y seguridad del servidor."
+            "• Los 9 temas de la aplicación y el widget Claro ahora cumplen el contraste WCAG AA (4.5:1+) en todo el texto.",
+            "• Áreas táctiles mínimas de 44dp, indicadores de enfoque para teclado y soporte para reducir animaciones.",
+            "• La clasificación global añade estado de carga claro y botón de reintento ante fallos de red.",
+            "• Widget redimensionable (1×1 a 4×2) con estilos Liquid Glass, Oscuro y Claro en tiempo real.",
+            "• Icono personalizado desde galería con recorte interactivo, corrección EXIF y soporte en 5 idiomas."
         )
         "pt" -> listOf(
-            "• Widget redimensionável (1×1–4×2) e Liquid Glass: 5 layouts responsivos com 3 estilos (Liquid Glass, Escuro, Claro), efeito ripple, status ao vivo e barra de RAM.",
-            "• Ícone personalizado com recorte interativo: Escolha fotos da galeria com correção EXIF, ajuste zoom/posição e fixe na Tela Inicial e no cabeçalho do app.",
-            "• Tema Slate Clean e sub-abas: Visual mais limpo e equilibrado, navegação por sub-abas e tradução completa para 5 idiomas (EN, ID, JA, ES, PT).",
-            "• Correções de widget e One UI: Corrigida prévia ao fixar no One UI, sobreposição de texto em tamanhos compactos, condição de corrida no botão HUD e sincronização a cada 15 s.",
-            "• Estabilidade do núcleo e Worker: Estado das abas preservado ao girar, correções no ShizukuShell/PingProbe/NetworkStabilizer, exportação PNG no Android 8–9 e proteção do servidor."
+            "• Todos os 9 temas do app e o widget Claro agora atendem ao contraste WCAG AA (4.5:1+) em todos os textos.",
+            "• Áreas de toque mínimas de 44dp, foco visível por teclado e suporte à redução de animações do sistema.",
+            "• O ranking global agora exibe estado de carregamento claro e botão para tentar novamente em falhas de rede.",
+            "• Widget redimensionável (1×1 a 4×2) com estilos Liquid Glass, Escuro e Claro em tempo real.",
+            "• Ícone personalizado da galeria com recorte interativo, correção EXIF e tradução em 5 idiomas."
         )
         else -> listOf(
-            "• Resizable Home Widget (1×1–4×2) & Liquid Glass: 5 adaptive layouts with 3 live styles (Liquid Glass, Slate Dark, Frosted Light), ripple feedback, status indicator, and RAM bar.",
-            "• Custom Gallery Icon & Interactive Cropper: Pick any photo with EXIF orientation fix, pan/pinch/zoom to frame, and pin directly to your Home Screen and app header.",
-            "• Slate Clean UI & Sub-Tab Navigation: Balanced two-column cards, focused sub-tabs in Monitor/Apps/Setup, harmonized accents, and full 5-language localization (EN, ID, JA, ES, PT).",
-            "• Widget & One UI Fixes: Fixed One UI pin preview failure, small-widget text overlap, HUD toggle race condition, and synced updates across OverlayService, QS Tile, and 15s intervals.",
-            "• Core Stability & Worker Hardening: Preserved tab state across rotation, fixed ShizukuShell/PingProbe/NetworkStabilizer edge cases, Android 8–9 PNG export fallback, and API rate limiting."
+            "• Calibrated all 9 app themes and the Frosted Light widget to pass WCAG AA (4.5:1+) text contrast.",
+            "• Enforced 44dp minimum touch targets, visible keyboard/D-Pad focus, TalkBack roles, and reduced-motion support.",
+            "• Added explicit loading feedback and network error retry recovery to the Global Leaderboard.",
+            "• Resizable home screen widget (1×1 to 4×2) with Liquid Glass, Slate Dark, and Frosted Light styles.",
+            "• Custom gallery photo icon cropper with EXIF orientation correction and full 5-language support."
         )
     }
     val btnLabel = when (lang) {
@@ -243,12 +231,13 @@ fun WhatsNewUpdateDialog(
         confirmButton = {
             Button(
                 onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 44.dp),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
             ) {
                 Text(
                     text = btnLabel,
-                    color = Color.Black,
+                    color = contrastOn(theme.accent),
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 12.sp
                 )

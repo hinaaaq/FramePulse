@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.4.1] - 2026-12-28
+
+### Added
+- **Written design direction (`DESIGN.md`):** Product identity, palette roles, type scale, spacing and motion rules that every screen now follows.
+- **Leaderboard recovery states:** Labeled loading state, error state with a Retry button, and an actionable empty state.
+- **Capability status on Monitor Overview:** Shows which features work on this device without opening Setup.
+
+### Changed
+- **WCAG AA contrast across all 9 themes:** Recalibrated `TextSecondary` (`#B0BEC5`), `TextMuted` (`#94A3B8`), status colors and theme accents so every text pair reaches at least 4.5:1, including the Frosted Light widget.
+- **Readable text on accent buttons:** Button labels pick dark or light text from the background luminance instead of fixed black or white.
+- **Calmer layout:** One accent per screen, status colors only for live thresholds (FPS, temperature, ping), flatter section headers, fewer nested boxes, and a lighter Quick Settings tile note.
+- **Copy cleanup in 5 languages:** Removed em dashes, decorative arrows and checkmarks, stacked exclamation marks and shouting caps.
+
+### Fixed
+- **Touch targets:** Every button, chip, tab and link is at least 44dp tall (several were 24 to 40dp).
+- **Accessibility:** TalkBack roles and selected state on tabs, chips and theme cards; visible focus ripple for keyboard and D-pad; animations respect the system "Remove animations" setting; search field has a visible label; clear and remove buttons have content descriptions.
+- **Badge contrast:** DEV and OWNER badges no longer place white text on an amber gradient.
+- **Code comments:** Removed banner, changelog and narration comments without touching executable code.
+
 ## [1.4.0] - 2026-12-12
 
 ### Added
@@ -22,7 +41,7 @@
 
 ### Fixed
 - **Fix Layar Game Ke-Crop / Zoom-In (Android 14–16 / One UI):** Menghapus paksaan `--downscale < 1.0` (`0.85`/`0.80`/`0.75`) pada [`GameLauncher`](app/src/main/java/com/shin/framepulse/GameLauncher.kt) dan [`GameProfileEngine`](app/src/main/java/com/shin/framepulse/GameProfileEngine.kt) yang menyebabkan game seperti Valorant Mobile terpotong di tepi layar.
-- **Auto-Heal Otomatis Saat Startup (`ShizukuPerformanceTweaks.healLegacyDownscaleOverrides`):** Membersihkan sisa `device_config game_overlay` & mereset `--downscale disable` secara otomatis begitu Shizuku aktif — bahkan jika game dibuka langsung dari *Home Screen* tanpa lewat tab Games.
+- **Auto-Heal Otomatis Saat Startup (`ShizukuPerformanceTweaks.healLegacyDownscaleOverrides`):** Membersihkan sisa `device_config game_overlay` & mereset `--downscale disable` secara otomatis begitu Shizuku aktif, bahkan jika game dibuka langsung dari *Home Screen* tanpa lewat tab Games.
 - **Fix Double-Tap HUD Membuka Bar Tombol Secara Tidak Sengaja (`OverlayService`):** Memisahkan gesture *single-tap* vs *double-tap* dengan debounce 260 ms sehingga *double-tap* ke Mode Mini selalu bersih tanpa memunculkan baris `BST REC MODE LOCK X`.
 - **Proteksi Sesi Saat Login In-Game (WeChat / QQ / Browser OAuth) & Buka FramePulse:** Sesi game aktif kini tidak lagi terputus prematur saat *popup* login OAuth muncul hingga ~30 detik atau saat pengguna membuka FramePulse untuk mengatur HUD, namun tetap otomatis pulih dalam ~6 detik saat keluar ke *Home Screen*.
 - **Isolasi Manual Network Stabilizer:** Mematikan HUD atau mengakhiri sesi game kini tidak lagi mematikan *Network Stabilizer* yang dinyalakan manual oleh pengguna di tab Games.
@@ -36,7 +55,7 @@
 ## [1.3.0] - 2026-12-02
 
 ### Added
-- **Network Stabilizer** (`NetworkStabilizer.kt`): Wi-Fi Low-Latency Lock (tanpa Shizuku), matikan scan Wi-Fi latar belakang, Background Data Guard (`netpolicy restrict-background` + whitelist UID game & FramePulse), Quick Private DNS (Default / Cloudflare / Google + pulihkan). Semua state asli disimpan di `Prefs` sebelum diubah dan dipulihkan otomatis (termasuk setelah proses mati). Mengurangi lonjakan ping & jitter — tidak mengubah rute ISP.
+- **Network Stabilizer** (`NetworkStabilizer.kt`): Wi-Fi Low-Latency Lock (tanpa Shizuku), matikan scan Wi-Fi latar belakang, Background Data Guard (`netpolicy restrict-background` + whitelist UID game & FramePulse), Quick Private DNS (Default / Cloudflare / Google + pulihkan). Semua state asli disimpan di `Prefs` sebelum diubah dan dipulihkan otomatis (termasuk setelah proses mati). Mengurangi lonjakan ping & jitter, tidak mengubah rute ISP.
 - **Live Ping & Jitter (ms)**: probe TCP ringan (1.1.1.1:443 → fallback 8.8.8.8:443, tiap ~2,5 dtk, `Dispatchers.IO`) tampil di HUD, tab Monitor, dan toggle Sensors.
 - **Game Launcher** (tab Games): deteksi game otomatis (`CATEGORY_GAME`) + tambah manual, mode per game (Auto Best / Max Performance / Balanced), 1-tap Mainkan (Game Mode + refresh rate + animator 0.5 → Network Stabilizer → HUD → buka game) dan **auto-restore** saat keluar game (debounce ±5 dtk).
 - **HUD Posisi Bebas**: HUD bisa diletakkan di titik mana pun, posisi Portrait & Landscape disimpan terpisah sebagai fraksi layar, `scaledTouchSlop`, clamp aman + dukungan notch, snap-ke-tepi kini opsional (default OFF), tombol Reset Posisi HUD.
@@ -69,16 +88,16 @@
 - **First-Launch Language Picker & What's New Popup:** Pilihan bahasa (English-first) saat pertama kali install, dan popup *"What's New"* otomatis khusus saat update dari versi lama (bisa dibuka ulang dari footer versi di tab Setup).
 - **Pro Update Checker:** Popup update dengan *Markdown cleaner*, ukuran APK, tanggal rilis, opsi **Lewati Versi Ini**, dan tombol cek manual.
 
-## [1.1.0] — Session Insights & HUD Presets
+## [1.1.0] - Session Insights & HUD Presets
 - **Benchmark History & Delta Comparison (`BenchmarkHistoryStore`):** Menyimpan hingga 20 sesi benchmark lokal dengan perhitungan selisih `Δ Avg FPS`, `Δ 1% Low`, dan `Δ Peak °C`.
 - **HUD Density Modes (`HudPresetManager`):** Dukungan mode `COMPACT` dan `DETAILED` serta penyimpanan profil per game.
 
-## [1.0.1] — Maintenance & Experience Update
+## [1.0.1] - Maintenance & Experience Update
 - **In-App Update Checker:** Pengecekan otomatis rilis stabil terbaru di GitHub Releases.
 - **Benchmark Recorder untuk Semua User:** Fitur rekam sesi benchmark terbuka gratis untuk semua pengguna.
 - **HUD Quick Record:** Tombol `REC` cepat langsung di floating HUD.
 
-## [1.0.0] — Stable Release
+## [1.0.0] - Stable Release
 - **Capability Engine:** Tampilan transparan status kemampuan perangkat Tier 1 (Standard) & Tier 2 (Shizuku).
 - **SurfaceFlinger & Thermal Telemetry:** Pemantauan FPS, Frame Time, CPU/GPU, RAM, suhu baterai, daya (Watt), dan jaringan secara real-time.
 - **HUD Studio & Performance Engine:** Kustomisasi gaya HUD, *Bezier Sparkline*, *Touch-Through Lock*, Android Game Mode, dan Power HAL Fixed Performance dengan Auto-Thermal Guard.

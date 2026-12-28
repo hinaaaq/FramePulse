@@ -37,8 +37,7 @@ data class LaunchReport(
 )
 
 /**
- * Built-in game launcher: scans installed games and performs the 1-tap
- * "apply best settings → network stabilizer → HUD → launch game" sequence.
+ * Scans installed games and prepares launch profiles, network stabilization, and HUD startup.
  * Every temporary tweak is recorded in [Prefs] and undone by [restoreAll].
  */
 object GameLauncher {
@@ -47,8 +46,6 @@ object GameLauncher {
 
     fun presetFor(pkg: String): GamePreset? =
         GameProfileEngine.presets.firstOrNull { pkg in it.packages }
-
-    // ------------------------------------------------------------------ scanning
 
     private fun launchableApps(context: Context): List<ApplicationInfo> {
         val pm = context.packageManager
@@ -78,7 +75,7 @@ object GameLauncher {
         return InstalledGame(ai.packageName, label, icon, manual, presetFor(ai.packageName)?.name)
     }
 
-    /** Auto-detected games + manually added ones, sorted by name. Runs on Dispatchers.IO. */
+    /** Auto-detected games plus manually added ones, sorted by name. Runs on Dispatchers.IO. */
     suspend fun scanGames(context: Context): List<InstalledGame> = withContext(Dispatchers.IO) {
         val manual = Prefs.manualGamePackages
         launchableApps(context)
@@ -87,7 +84,7 @@ object GameLauncher {
             .sortedBy { it.label.lowercase() }
     }
 
-    /** Launchable apps that are not (yet) in the game list — for "+ Add Game Manually". */
+    /** Launchable apps not yet in the game list, used by the manual game picker. */
     suspend fun scanAddableApps(context: Context): List<InstalledGame> = withContext(Dispatchers.IO) {
         val manual = Prefs.manualGamePackages
         launchableApps(context)
@@ -105,15 +102,13 @@ object GameLauncher {
         Prefs.manualGamePackages = Prefs.manualGamePackages - pkg
     }
 
-    // ------------------------------------------------------------------ display capability
-
     fun supportedRefreshRates(context: Context): List<Int> = runCatching {
         val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
         val d = dm.getDisplay(Display.DEFAULT_DISPLAY) ?: return@runCatching emptyList()
         d.supportedModes.map { it.refreshRate.roundToInt() }.filter { it >= 24 }.distinct().sorted()
     }.getOrDefault(emptyList())
 
-    /** Picks the refresh rate to lock for [mode]; 0 = leave on Auto. */
+    /** Picks the refresh rate to lock for [mode]; 0 leaves Auto active. */
     private fun chooseHz(context: Context, mode: GameLaunchMode, preset: GamePreset?): Int {
         val rates = supportedRefreshRates(context)
         if (rates.isEmpty()) return 0
@@ -127,12 +122,7 @@ object GameLauncher {
         }
     }
 
-    // ------------------------------------------------------------------ launch sequence
-
-    /**
-     * Steps 1-3 of the launch sequence (blocking shell work, call from Dispatchers.IO).
-     * The caller starts [LaunchReport.launchIntent] on the main thread afterwards.
-     */
+    /** Runs blocking shell preparation on Dispatchers.IO; caller starts [LaunchReport.launchIntent] on main. */
     suspend fun prepareLaunch(context: Context, pkgRaw: String, mode: GameLaunchMode): LaunchReport =
         withContext(Dispatchers.IO) {
             val app = context.applicationContext
@@ -143,7 +133,7 @@ object GameLauncher {
             }
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-            // A previous session on another game must be rolled back first.
+            // Roll back any previous active game session before starting a new one.
             if (Prefs.sessionActive || (!NetworkStabilizer.manualOn && NetworkStabilizer.hasPendingRestore)) restoreAll()
 
             Prefs.sessionPackage = pkg
@@ -156,7 +146,6 @@ object GameLauncher {
             var shizukuApplied = false
             var lockedHz = 0
 
-            // 1) Best settings for profile + device
             if (ShizukuShell.isReady()) {
                 shizukuApplied = applyShizukuProfile(pkg, mode, preset)
                 lockedHz = chooseHz(app, mode, preset)
@@ -167,10 +156,8 @@ object GameLauncher {
                 }
             }
 
-            // 2) Network Stabilizer
             val net = if (Prefs.netStabilizerOnLaunch) NetworkStabilizer.activate(app, pkg) else null
 
-            // 3) HUD overlay
             var hud = false
             if (Settings.canDrawOverlays(app)) {
                 hud = runCatching {
@@ -187,7 +174,7 @@ object GameLauncher {
         }
 
     private fun applyShizukuProfile(pkg: String, mode: GameLaunchMode, preset: GamePreset?): Boolean {
-        // animator_duration_scale 0.5 (record previous value first; 0.5 not 0 so animators never freeze)
+        // Use 0.5x scale (never 0x) after saving previous value so Android ValueAnimators do not stall.
         if (!Prefs.sessionAnimModified) {
             val (_, raw) = ShizukuShell.exec("settings get global animator_duration_scale", 5_000L)
             val prev = raw.trim().takeIf { animRegex.matches(it) } ?: "null"
@@ -201,7 +188,7 @@ object GameLauncher {
             GameLaunchMode.MAX_PERFORMANCE -> "performance"
             GameLaunchMode.AUTO_BEST -> if (preset?.gameMode == "battery") "battery" else "performance"
         }
-        // Always clear any stuck downscale override so One UI / Android 14-16 games never crop or zoom
+        // Clear any sticky downscale override so One UI and Android 14-16 games render at 1:1 native bounds.
         ShizukuShell.exec("device_config delete game_overlay '$pkg' >/dev/null 2>&1; true", 5_000L)
         var ok = ShizukuShell.exec("cmd game mode $modeName '$pkg'", 8_000L).first
 
@@ -219,16 +206,13 @@ object GameLauncher {
         return ok
     }
 
-    // ------------------------------------------------------------------ restore
-
-    /** True while a launcher session (or any FramePulse system tweak) still needs restoring. */
+    /** True while a launcher session or system network tweak still needs restoring. */
     val hasPendingRestore: Boolean
         get() = Prefs.sessionActive || NetworkStabilizer.hasPendingRestore
 
     /**
-     * Restores every temporary tweak: restrict-background, Wi-Fi scan, WifiLock (unless manualOn),
-     * animator_duration_scale and the session refresh-rate lock. Blocking; idempotent.
-     * Returns true when nothing is left pending.
+     * Restores restrict-background, Wi-Fi scan, WifiLock (unless manualOn), animator_duration_scale,
+     * and the session refresh-rate lock. Blocking and idempotent.
      */
     fun restoreAll(): Boolean {
         var complete = if (NetworkStabilizer.manualOn) true else NetworkStabilizer.deactivate()
