@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Monitor FramePulse</string>
+    <string name="widget_description">Taxa de atualização, temperatura da bateria, uso de RAM e botão rápido do HUD.</string>
+    <string name="tile_label">FramePulse HUD</string>
+    <string name="widget_status_desc">Status da telemetria</string>
+    <string name="widget_status_ready">Pronto</string>
+    <string name="widget_label_display">Tela</string>
+    <string name="widget_label_temp">Temp</string>
+    <string name="widget_btn_start_hud">Iniciar HUD</string>
+    <string name="widget_btn_refresh">Atualizar</string>
+</resources>

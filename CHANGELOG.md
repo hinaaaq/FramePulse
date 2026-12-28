@@ -1,103 +1,105 @@
 # Changelog
 
-## [1.4.1] - 2026-12-28
+All notable changes to FramePulse are documented in this file. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.4.1](https://github.com/hinaaaq/FramePulse/compare/v1.4.0...v1.4.1) - 2026-12-28
 
 ### Added
-- **Written design direction (`DESIGN.md`):** Product identity, palette roles, type scale, spacing and motion rules that every screen now follows.
-- **Leaderboard recovery states:** Labeled loading state, error state with a Retry button, and an actionable empty state.
-- **Capability status on Monitor Overview:** Shows which features work on this device without opening Setup.
+- Documented the visual design system, palette roles, type scale, and accessibility invariants in [`DESIGN.md`](DESIGN.md).
+- Added explicit loading labels, network error recovery with Retry, and actionable empty states to the global leaderboard dialog.
+- Exposed live device capability indicators directly on Monitor Overview without navigating to Setup.
 
 ### Changed
-- **WCAG AA contrast across all 9 themes:** Recalibrated `TextSecondary` (`#B0BEC5`), `TextMuted` (`#94A3B8`), status colors and theme accents so every text pair reaches at least 4.5:1, including the Frosted Light widget.
-- **Readable text on accent buttons:** Button labels pick dark or light text from the background luminance instead of fixed black or white.
-- **Calmer layout:** One accent per screen, status colors only for live thresholds (FPS, temperature, ping), flatter section headers, fewer nested boxes, and a lighter Quick Settings tile note.
-- **Copy cleanup in 5 languages:** Removed em dashes, decorative arrows and checkmarks, stacked exclamation marks and shouting caps.
+- Recalibrated `TextSecondary` (`#B0BEC5`), `TextMuted` (`#94A3B8`), semantic threshold colors, and theme accents so every text pairing reaches at least `4.5:1` WCAG AA contrast across all 9 themes and the Frosted Light widget.
+- Switched button label contrast selection to WCAG 2.x relative luminance (`contrastOn`) instead of static dark or light foregrounds.
+- Reduced visual noise to one theme accent per screen, reserving status colors strictly for live FPS, thermal, charging, and ping thresholds.
+- Cleaned UI copy across all 5 languages to remove em dashes, decorative arrows, decorative checkmarks, stacked exclamation marks, and all-caps emphasis.
 
 ### Fixed
-- **Touch targets:** Every button, chip, tab and link is at least 44dp tall (several were 24 to 40dp).
-- **Accessibility:** TalkBack roles and selected state on tabs, chips and theme cards; visible focus ripple for keyboard and D-pad; animations respect the system "Remove animations" setting; search field has a visible label; clear and remove buttons have content descriptions.
-- **Badge contrast:** DEV and OWNER badges no longer place white text on an amber gradient.
-- **Code comments:** Removed banner, changelog and narration comments without touching executable code.
+- Raised every interactive button, chip, tab, and link to a minimum `44dp` touch target height.
+- Added TalkBack `Role` and `selected` semantics on tabs, chips, and theme cards, visible keyboard/D-Pad focus indication, `contentDescription` labels on icon actions, and support for Android's `Remove animations` setting.
+- Replaced low-contrast white text over amber gradients on `DEV` and `OWNER` badges.
 
-## [1.4.0] - 2026-12-12
+## [1.4.0](https://github.com/hinaaaq/FramePulse/compare/v1.3.1...v1.4.0) - 2026-12-12
 
 ### Added
-- **Resizable Home Screen Widget (`1×1` to `4×2`) & 3 Live Styles:** Adaptive 5-tier widget layouts (`mini`, `tall`, `bar`, `medium`, `full`) responding to `onAppWidgetOptionsChanged`, with selectable **Liquid Glass**, **Slate Dark**, and **Frosted Light** styles, ripple feedback, live status indicator, RAM progress bar, and 1-tap HUD toggle.
-- **Custom Gallery App Icon with Interactive Cropper:** Choose any photo from gallery with automatic EXIF orientation correction, frame with pan/pinch/zoom slider (`512×512` OOM-safe PNG), customize the label, and pin an adaptive Home Screen shortcut while updating the in-app header logo.
-- **Sub-Tab Navigation:** Organized Monitor, Apps/Games, and Setup into focused segmented sub-tabs with smooth color transitions to reduce scroll density.
-- **Dedicated Beta CI Pipeline & Repo Templates:** Added `beta.yml` pre-release workflow, redesigned Slate Clean `docs/banner.svg`, and added GitHub Issue & PR templates.
+- Resizable Home Screen widget (`1x1` to `4x2`) with 5 responsive layouts (`mini`, `tall`, `bar`, `medium`, `full`) and 3 selectable surface styles (Liquid Glass, Slate Dark, Frosted Light).
+- Custom Home Screen shortcut icon generator with EXIF orientation correction, interactive pan/pinch/zoom `512x512` cropping, and live header synchronization.
+- Segmented sub-tab navigation across Monitor, Apps & Games, and Setup to reduce vertical scroll depth.
+- Beta pre-release workflow (`beta.yml`), Slate Clean repository header graphic, and GitHub Issue and Pull Request templates.
 
 ### Changed
-- **Slate Clean Default UI:** Overhauled default palette (`#0C0F14` / `#141820` / `#3B82F6`), balanced two-column card heights (`IntrinsicSize.Min`), harmonized header/support accents, and refined vector iconography for general-purpose clarity.
-- **Full 5-Language Localization:** Completed end-to-end localization across English, Indonesian, Japanese, Spanish, and Portuguese (including Setup badges, What's New dialog, widgets, and custom icon tools).
+- Adopted the Slate Clean default surface palette (`#0C0F14` / `#141820` / `#3B82F6`) with matched two-column card heights (`IntrinsicSize.Min`).
+- Completed end-to-end UI localization across English, Indonesian, Japanese, Spanish, and Portuguese.
 
 ### Fixed
-- **One UI Widget Pin Preview & Text Overlap:** Replaced theme-dependent `?android:attr/progressBarStyleHorizontal` with `@android:style/Widget.ProgressBar.Horizontal`, added `previewLayout` + `EXTRA_APPWIDGET_PREVIEW`, introduced `widget_framepulse_mini`, calibrated breakpoints, and enabled `includeFontPadding="false"`.
-- **Widget & Overlay State Synchronization:** Fixed HUD toggle race condition via optimistic state + `applicationContext` sticky broadcast, synced widgets on `OverlayService` start/destroy and Quick Settings tile clicks, and added throttled 15s updates while active.
-- **Launcher Icon Alias Cache Cleanup:** Removed legacy `<activity-alias>` entries that prevented launcher icon refreshes on One UI and restored the clean adaptive Slate icon directly on `MainActivity`.
-- **Rotation State & Core Hardening:** Preserved active tab/sub-tab selection across screen rotations (`rememberSaveable`), hardened `ShizukuShell`, `PingProbe`, `NetworkStabilizer` restore paths, Android 8–9 PNG export fallback, SemVer beta-to-stable update checks, and Cloudflare Worker leaderboard validation/rate limiting.
+- Fixed Samsung One UI widget pin previews and text clipping by replacing theme-dependent progress bar styles, adding `previewLayout`, calibrating cell breakpoints, and disabling `includeFontPadding`.
+- Eliminated HUD toggle race conditions between the Home Screen widget, `OverlayService`, and Quick Settings tile via optimistic state broadcasts.
+- Removed legacy launcher `<activity-alias>` entries that caused icon cache staleness on One UI.
+- Preserved active tab and sub-tab state across screen rotations (`rememberSaveable`) and added Android 8-9 MediaStore fallback for PNG benchmark card exports.
 
-## [1.3.1] - 2026-12-04
-
-### Fixed
-- **Fix Layar Game Ke-Crop / Zoom-In (Android 14–16 / One UI):** Menghapus paksaan `--downscale < 1.0` (`0.85`/`0.80`/`0.75`) pada [`GameLauncher`](app/src/main/java/com/shin/framepulse/GameLauncher.kt) dan [`GameProfileEngine`](app/src/main/java/com/shin/framepulse/GameProfileEngine.kt) yang menyebabkan game seperti Valorant Mobile terpotong di tepi layar.
-- **Auto-Heal Otomatis Saat Startup (`ShizukuPerformanceTweaks.healLegacyDownscaleOverrides`):** Membersihkan sisa `device_config game_overlay` & mereset `--downscale disable` secara otomatis begitu Shizuku aktif, bahkan jika game dibuka langsung dari *Home Screen* tanpa lewat tab Games.
-- **Fix Double-Tap HUD Membuka Bar Tombol Secara Tidak Sengaja (`OverlayService`):** Memisahkan gesture *single-tap* vs *double-tap* dengan debounce 260 ms sehingga *double-tap* ke Mode Mini selalu bersih tanpa memunculkan baris `BST REC MODE LOCK X`.
-- **Proteksi Sesi Saat Login In-Game (WeChat / QQ / Browser OAuth) & Buka FramePulse:** Sesi game aktif kini tidak lagi terputus prematur saat *popup* login OAuth muncul hingga ~30 detik atau saat pengguna membuka FramePulse untuk mengatur HUD, namun tetap otomatis pulih dalam ~6 detik saat keluar ke *Home Screen*.
-- **Isolasi Manual Network Stabilizer:** Mematikan HUD atau mengakhiri sesi game kini tidak lagi mematikan *Network Stabilizer* yang dinyalakan manual oleh pengguna di tab Games.
-- **Perbaikan Teks Preset (`Scale disablex` → `Resolusi Native`) & Validasi Paket Game:** Memperbaiki format status preset di [`GameBooster`](app/src/main/java/com/shin/framepulse/GameBooster.kt), memperbarui deskripsi [`GamePresetDialog`](app/src/main/java/com/shin/framepulse/GamePresetDialog.kt), menyinkronkan preview HUD 1:1 (Ping & 1% Low), menambahkan game manual ke deteksi *Auto-Show HUD*, serta membersihkan seluruh *Android Lint error* dan *Kotlin compiler warnings*.
-
-### Changed (UI/UX & 90Hz Compose Performance Audit)
-- **Zero-Recomposition 90Hz Animations (`UiComponents`, `WelcomeScreen`):** Memindahkan pembacaan animasi `infiniteTransition` & `animateFloatAsState` ke fase *Draw/GPU* (`Modifier.graphicsLayer` & `Canvas` `SmoothMetricBar`) serta `updateTransition` terpadu di `PillChip`, memangkas beban rekomposisi & *layout pass* dari puluhan kali/detik menjadi **0/detik** di perangkat mid-range.
-- **Unifikasi Penuh 7 Tema (`LocalAppTheme`) & Edge-to-Edge Safe Areas:** Seluruh dialog (`ThemePickerDialog`, `GamePresetDialog`, `LeaderboardDialog`, `AboutAppDialog`, `WhatsNewUpdateDialog`, `ProSupporterDialog`), `FirstLaunchLanguageScreen`, `WelcomeOnboardingScreen`, dan `CrashActivity` kini 100% mengikuti token tema aktif dan aman dari *camera cutout* / *gesture bar*.
-- **Stateful Preset Chips, 48dp Accessible Rows & `@Immutable` Stability:** Chip posisi layar HUD & preset sensor kini menampilkan status aktif secara *real-time*, seluruh baris switch memakai `heightIn(min = 48.dp)` + `Role.Switch`, daftar game memiliki *loading state* bebas loncatan layout + tombol hapus 36dp, serta seluruh model UI ditandai `@Immutable`.
-
-## [1.3.0] - 2026-12-02
-
-### Added
-- **Network Stabilizer** (`NetworkStabilizer.kt`): Wi-Fi Low-Latency Lock (tanpa Shizuku), matikan scan Wi-Fi latar belakang, Background Data Guard (`netpolicy restrict-background` + whitelist UID game & FramePulse), Quick Private DNS (Default / Cloudflare / Google + pulihkan). Semua state asli disimpan di `Prefs` sebelum diubah dan dipulihkan otomatis (termasuk setelah proses mati). Mengurangi lonjakan ping & jitter, tidak mengubah rute ISP.
-- **Live Ping & Jitter (ms)**: probe TCP ringan (1.1.1.1:443 → fallback 8.8.8.8:443, tiap ~2,5 dtk, `Dispatchers.IO`) tampil di HUD, tab Monitor, dan toggle Sensors.
-- **Game Launcher** (tab Games): deteksi game otomatis (`CATEGORY_GAME`) + tambah manual, mode per game (Auto Best / Max Performance / Balanced), 1-tap Mainkan (Game Mode + refresh rate + animator 0.5 → Network Stabilizer → HUD → buka game) dan **auto-restore** saat keluar game (debounce ±5 dtk).
-- **HUD Posisi Bebas**: HUD bisa diletakkan di titik mana pun, posisi Portrait & Landscape disimpan terpisah sebagai fraksi layar, `scaledTouchSlop`, clamp aman + dukungan notch, snap-ke-tepi kini opsional (default OFF), tombol Reset Posisi HUD.
+## [1.3.1](https://github.com/hinaaaq/FramePulse/compare/v1.3.0...v1.3.1) - 2026-12-04
 
 ### Changed
-- **Redesign UI/UX Modern**: sinkronisasi penuh token tema (`LocalAppTheme`) di semua kartu/chip/switch, animasi mikrointeraksi pegas (`tactileClickable`), transisi antar-tab halus (`AnimatedContent`), bar metrik meluncur halus (`SmoothMetricBar`), bahasa ikon bergaya Lucide, dan perapihan tab Setup & Games.
-- **100% Gratis Selamanya Tanpa Langganan**: seluruh kode paywall (`isPro`, `ProLicenseManager`, `ProTagPill`, kunci lisensi, QRIS) dihapus total; ke-7 tema warna, 5 aksen neon HUD, sensor telemetri, dan Shizuku Tweaks terbuka gratis. Dukungan sukarela dipusatkan di `SupportConfig.TAKO_SUPPORT_URL` ([Tako ☕](https://tako.id/Lazyperson)).
-- **Pure-Skill Leaderboard API (`backend/cloudflare_worker.js`)**: endpoint lisensi/pembayaran dihapus; leaderboard diperketat (email wajib valid, batas payload & durasi, bukti SHA-256 anti-cheat, proteksi nickname anti-griefing). Terverifikasi dengan `node backend/test_worker.mjs`.
+- Moved recurring Compose animations (`infiniteTransition`, `animateFloatAsState`, `SmoothMetricBar`) to the GPU draw phase (`graphicsLayer` and `Canvas`) to eliminate per-frame layout recompositions on 90Hz+ displays.
+- Unified theme tokens (`LocalAppTheme`) and edge-to-edge cutout/gesture-bar insets across onboarding, dialogs, and `CrashActivity`.
+- Added `@Immutable` UI model annotations, `48dp` switch rows with `Role.Switch`, and layout-stable game list loading states.
 
-## [1.2.3] - 2026-11-25
+### Fixed
+- Removed sub-1.0 `--downscale` overrides in `GameLauncher` and `GameProfileEngine` that cropped game viewports on Android 14-16 and One UI, and added startup auto-healing (`healLegacyDownscaleOverrides`) to clear sticky `game_overlay` flags.
+- Separated single-tap and double-tap HUD gestures with a `260ms` debounce so collapsing to Mini mode no longer toggles the quick action bar.
+- Extended foreground session grace timers during in-game OAuth logins (WeChat, QQ, browser) while restoring tweaks within ~6 seconds after returning to the Home launcher.
+- Prevented game session exit from turning off a manually enabled Network Stabilizer toggle.
 
-### Security & Stability
-- **Unified Safe `ShizukuShell` Engine:** Sanitasi ketat nama paket, pemeriksaan izin Shizuku penuh (`pingBinder` + `checkSelfPermission`), penggabungan stream `stdout`/`stderr` bebas *pipe deadlock*, serta *timeout watchdog* otomatis.
-- **Android 14–16 Overlay & Service Hardening:** Perbaikan *early-exit* Foreground Service, proteksi *multi-instance lifecycle race*, penghapusan `am kill-all` pada Quick Boost, serta pemindahan seluruh operasi ekspor CSV/PNG & MediaStore ke `Dispatchers.IO`.
-- **Multi-Process Crash Guard & Manifest Hardening:** Penyimpanan log crash berbasis file yang aman lintas proses, pencegahan *crash loop* pada proses `:crash`, serta aturan `usesCleartextTraffic="false"` & *backup exclusion*.
-
-### Telemetry & UX Improvements
-- **Live 1% Low FPS & Hardware Thermal Throttling:** Perhitungan *rolling* 1% Low FPS langsung dari `SurfaceFlinger` dan pembacaan status termal perangkat keras via `PowerManager` di Android 10–16.
-- **Accurate Game-Only Auto-Show HUD:** Deteksi aplikasi *foreground* yang presisi di One UI / Android 16 (`ApplicationInfo.CATEGORY_GAME` + aktif `SurfaceView`) sehingga HUD langsung bersembunyi saat kembali ke *Home Screen*.
-- **Full EN/ID Localization & Synced Setup Layout:** Lokalisasi penuh Bahasa Inggris & Indonesia di seluruh layar, perapihan struktur kartu tab Setup, serta *live global typography* & perbandingan delta sesi benchmark (`Δ FPS` / `Δ Temp`).
-
-## [1.2.0] - 2026-11-24
+## [1.3.0](https://github.com/hinaaaq/FramePulse/compare/v1.2.4...v1.3.0) - 2026-12-02
 
 ### Added
-- **Shizuku Pro Tweaks (Non-Root):** Smart Standby Bucket (`restricted` untuk app latar belakang berat), Refresh Rate Lock (`Auto / 60Hz / 90Hz`), Gaming Visual Mode (Blur OFF & Animasi `0.5x`), Deep ART Compile (`speed`) + Trim Cache khusus game, serta tombol **1-Tap Reset Tweaks** & **Smart Shizuku Redirect**.
-- **HUD Thermal Warning:** Peringatan otomatis di layar HUD saat suhu baterai menyentuh `>= 42.0°C`.
-- **Quick Collapse HUD:** Ketuk dua kali (*Double-Tap*) pada *floating HUD* untuk beralih instan ke mode Mini dengan *haptic feedback*.
-- **Auto-Show HUD Khusus Game:** Otomatis sembunyi di *Home screen* / *Launcher* dan muncul kembali saat masuk ke game.
-- **Benchmark Pro & Export:** Metrik Frametime (`ms`), Stutter Counter, Stabilitas (`%`), **Export CSV** ke `Download/FramePulse/`, dan **Simpan Card PNG** (1080×640) ke Galeri.
-- **First-Launch Language Picker & What's New Popup:** Pilihan bahasa (English-first) saat pertama kali install, dan popup *"What's New"* otomatis khusus saat update dari versi lama (bisa dibuka ulang dari footer versi di tab Setup).
-- **Pro Update Checker:** Popup update dengan *Markdown cleaner*, ukuran APK, tanggal rilis, opsi **Lewati Versi Ini**, dan tombol cek manual.
+- Network Stabilizer (`NetworkStabilizer.kt`) featuring Wi-Fi low-latency lock, background Wi-Fi scan pause, `netpolicy` background data guard with app UID whitelisting, Private DNS presets, and crash-safe state rollback.
+- Demand-driven TCP handshake probe (`1.1.1.1:443` with `8.8.8.8:443` fallback) measuring live ping and jitter (`ms`) in the HUD and Monitor tab.
+- Built-in Game Launcher with automatic `CATEGORY_GAME` discovery, manual app picker, per-app performance profiles, and automatic settings restoration on exit.
+- Free-position floating HUD storing independent fractional coordinates for Portrait and Landscape orientations with optional edge snapping.
 
-## [1.1.0] - Session Insights & HUD Presets
-- **Benchmark History & Delta Comparison (`BenchmarkHistoryStore`):** Menyimpan hingga 20 sesi benchmark lokal dengan perhitungan selisih `Δ Avg FPS`, `Δ 1% Low`, dan `Δ Peak °C`.
-- **HUD Density Modes (`HudPresetManager`):** Dukungan mode `COMPACT` dan `DETAILED` serta penyimpanan profil per game.
+### Changed
+- Removed all remaining license and payment endpoints from the Cloudflare Worker (`backend/cloudflare_worker.js`), adding payload bounds, email validation, 30-second rate limiting, and case-insensitive nickname ownership checks.
 
-## [1.0.1] - Maintenance & Experience Update
-- **In-App Update Checker:** Pengecekan otomatis rilis stabil terbaru di GitHub Releases.
-- **Benchmark Recorder untuk Semua User:** Fitur rekam sesi benchmark terbuka gratis untuk semua pengguna.
-- **HUD Quick Record:** Tombol `REC` cepat langsung di floating HUD.
+## [1.2.4](https://github.com/hinaaaq/FramePulse/compare/v1.2.3...v1.2.4) - 2026-12-01
 
-## [1.0.0] - Stable Release
-- **Capability Engine:** Tampilan transparan status kemampuan perangkat Tier 1 (Standard) & Tier 2 (Shizuku).
-- **SurfaceFlinger & Thermal Telemetry:** Pemantauan FPS, Frame Time, CPU/GPU, RAM, suhu baterai, daya (Watt), dan jaringan secara real-time.
-- **HUD Studio & Performance Engine:** Kustomisasi gaya HUD, *Bezier Sparkline*, *Touch-Through Lock*, Android Game Mode, dan Power HAL Fixed Performance dengan Auto-Thermal Guard.
+### Changed
+- Unlocked all themes, HUD accent palettes, Shizuku telemetry sensors, performance tweaks, and CSV/PNG benchmark exports for every user without paywalls, subscriptions, or license keys.
+
+## [1.2.3](https://github.com/hinaaaq/FramePulse/compare/v1.2.0...v1.2.3) - 2026-11-25
+
+### Added
+- Rolling 1% Low FPS calculation directly from `SurfaceFlinger` frame timestamps and hardware thermal throttling status via `PowerManager` (Android 10-16).
+- Game-only Auto-Show HUD detection (`CATEGORY_GAME` + active `SurfaceView`) that hides the overlay automatically on the Home launcher.
+- Bilingual English and Indonesian UI localization and benchmark session delta comparisons.
+
+### Security
+- Introduced `ShizukuShell` with strict package-name regex validation, `pingBinder` and permission checks, merged output streams to prevent pipe deadlocks, and process timeout watchdogs.
+- Enforced `android:usesCleartextTraffic="false"`, backup exclusion rules for sensitive files, multi-process crash-loop protection on `:crash`, and removal of `am kill-all` from Quick Boost.
+
+## [1.2.0](https://github.com/hinaaaq/FramePulse/compare/v1.1.0...v1.2.0) - 2026-11-24
+
+### Added
+- Non-root Shizuku tweaks: standby bucket restriction for heavy background apps, refresh-rate lock (`Auto`, `60Hz`, `90Hz`), reduced window animation scale (`0.5x`), per-game ART `speed` compilation, and one-tap tweak reset.
+- HUD thermal alert above `42.0°C`, double-tap Mini mode toggle with haptic feedback, and game-aware overlay visibility.
+- Benchmark frametime (`ms`), stutter count, stability percentage, CSV export to `Download/FramePulse/`, and `1080x640` PNG summary card export.
+- First-launch language selector, post-update What's New dialog, and GitHub Releases update checker with version skip support.
+
+## [1.1.0](https://github.com/hinaaaq/FramePulse/compare/v1.0.1...v1.1.0) - 2026-11-24
+
+### Added
+- Local benchmark history (`BenchmarkHistoryStore`) storing up to 20 recorded runs with `Avg FPS`, `1% Low`, and `Peak Temp` deltas against previous sessions.
+- `COMPACT` and `DETAILED` HUD density presets (`HudPresetManager`) with per-game profile persistence.
+
+## [1.0.1](https://github.com/hinaaaq/FramePulse/compare/v1.0.0...v1.0.1) - 2026-11-23
+
+### Added
+- In-app GitHub Releases update checker, unrestricted benchmark session recording, and quick `REC` trigger directly on the floating HUD.
+
+## [1.0.0](https://github.com/hinaaaq/FramePulse/releases/tag/v1.0.0) - 2026-11-23
+
+### Added
+- Initial stable release with Tier 1 (Standard Android APIs) and Tier 2 (`Shizuku UID 2000`) capability detection.
+- Real-time FPS, frametime, CPU/GPU load, RAM, battery temperature, power draw (`W`), and network throughput telemetry.
+- Customizable floating HUD overlay with cubic Bezier sparkline, touch-through lock, Android Game Mode integration, and thermally guarded Power HAL fixed performance mode.

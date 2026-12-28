@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FramePulse モニター</string>
+    <string name="widget_description">リフレッシュレート、バッテリー温度、RAM使用率、ワンタップHUD切替。</string>
+    <string name="tile_label">FramePulse HUD</string>
+    <string name="widget_status_desc">テレメトリ状態</string>
+    <string name="widget_status_ready">待機中</string>
+    <string name="widget_label_display">画面</string>
+    <string name="widget_label_temp">温度</string>
+    <string name="widget_btn_start_hud">HUD開始</string>
+    <string name="widget_btn_refresh">更新</string>
+</resources>

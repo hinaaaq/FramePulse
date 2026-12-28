@@ -159,8 +159,8 @@ fun CapabilityStatusCard(
 private fun CapabilityBadgeItem(
     label: String,
     active: Boolean,
-    accent: Color = EmeraldNeon,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    accent: Color = EmeraldNeon
 ) {
     val theme = LocalAppTheme.current
     val color = if (active) accent else TextMuted

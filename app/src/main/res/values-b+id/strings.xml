@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Monitor FramePulse</string>
+    <string name="widget_description">Refresh rate layar, suhu baterai, pemakaian RAM, dan tombol cepat HUD.</string>
+    <string name="tile_label">HUD FramePulse</string>
+    <string name="widget_status_desc">Status telemetri</string>
+    <string name="widget_status_ready">Siap</string>
+    <string name="widget_label_display">Layar</string>
+    <string name="widget_label_temp">Suhu</string>
+    <string name="widget_btn_start_hud">Mulai HUD</string>
+    <string name="widget_btn_refresh">Segarkan</string>
+</resources>

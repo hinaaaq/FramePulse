@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:gravity="center_horizontal"
     android:orientation="vertical"
-    android:padding="7dp">
+    android:padding="7dp"
+    tools:ignore="SmallSp,UseCompoundDrawables">
 
     <LinearLayout
         android:id="@+id/widget_metrics_row"
@@ -21,7 +23,7 @@
             android:layout_width="6dp"
             android:layout_height="6dp"
             android:layout_marginBottom="3dp"
-            android:contentDescription="Status"
+            android:contentDescription="@string/widget_status_desc"
             android:src="@drawable/widget_dot_idle" />
 
         <TextView
@@ -31,7 +33,7 @@
             android:ellipsize="end"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="90 Hz"
+            android:text="@string/widget_preview_hz"
             android:textColor="#F8FAFC"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -46,7 +48,7 @@
         android:minWidth="0dp"
         android:minHeight="0dp"
         android:padding="0dp"
-        android:text="HUD"
+        android:text="@string/widget_btn_hud"
         android:textAllCaps="false"
         android:textColor="#F8FAFC"
         android:textSize="10sp"
