@@ -65,16 +65,14 @@ object GameBooster {
             return BoostResult(0, false, false, pkg, msg)
         }
 
-        // 1. Safe storage/app cache trim (never run 'am kill-all' which respawns system services on One UI)
+        // Trim package caches instead of 'am kill-all', which respawns One UI services.
         ShizukuShell.exec("pm trim-caches 512M >/dev/null 2>&1; true", timeoutMs = 12_000L)
 
-        // 2. Android 12-16 GameManagerService Performance Mode
         var gameModeOk = false
         if (pkg.isNotEmpty() && !isSystemOrSelfPkg(pkg)) {
             gameModeOk = applyGameModeForPackage(pkg)
         }
 
-        // 3. Power HAL Fixed Performance Mode (guarded by thermal safety limit)
         var fixedPerfOk = false
         val curTemp = TelemetryHub.latest.batteryTempC
         if (enableFixedPerf) {

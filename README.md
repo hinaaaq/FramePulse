@@ -1,89 +1,146 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="FramePulse Banner" width="100%" />
+  <img src="docs/banner.svg" alt="FramePulse: Android System Telemetry and Floating HUD" width="1200" height="300" />
 </p>
 
 <p align="center">
   <a href="https://github.com/hinaaaq/FramePulse/releases">
-    <img src="https://img.shields.io/github/v/release/hinaaaq/FramePulse?include_prereleases&label=Release&color=3B82F6&style=for-the-badge" alt="Latest Release" />
+    <img src="https://img.shields.io/github/v/release/hinaaaq/FramePulse?label=Release&color=3B82F6&style=flat-square" alt="Latest Release" />
   </a>
   <a href="https://github.com/hinaaaq/FramePulse/releases">
-    <img src="https://img.shields.io/github/downloads/hinaaaq/FramePulse/total?label=Downloads&color=38BDF8&style=for-the-badge" alt="Total Downloads" />
+    <img src="https://img.shields.io/github/downloads/hinaaaq/FramePulse/total?label=Downloads&color=60A5FA&style=flat-square" alt="Total Downloads" />
   </a>
-  <a href="https://github.com/hinaaaq/FramePulse/actions">
-    <img src="https://img.shields.io/github/actions/workflow/status/hinaaaq/FramePulse/build.yml?label=CI&style=for-the-badge" alt="CI Build" />
+  <a href="https://github.com/hinaaaq/FramePulse/actions/workflows/build.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/hinaaaq/FramePulse/build.yml?label=CI&style=flat-square" alt="CI Status" />
   </a>
-  <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9336)-0F172A?style=for-the-badge&logo=android&logoColor=3DDC84" alt="Android 8.0+" />
-  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin Jetpack Compose" />
+  <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026--36)-141820?style=flat-square&logo=android&logoColor=34D399" alt="Android 8.0+ (API 26-36)" />
+  <img src="https://img.shields.io/badge/Kotlin-1.9.24%20%C2%B7%20Compose-141820?style=flat-square&logo=kotlin&logoColor=60A5FA" alt="Kotlin 1.9.24 and Jetpack Compose" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/hinaaaq/FramePulse/releases"><strong>Download APK</strong></a>
-  &nbsp;·&nbsp;
-  <a href="#device-capabilities">Capabilities</a>
-  &nbsp;·&nbsp;
+  <a href="https://github.com/hinaaaq/FramePulse/releases/latest"><strong>Download Latest APK</strong></a>
+  &nbsp;&middot;&nbsp;
+  <a href="#capability-tiers">Capability Tiers</a>
+  &nbsp;&middot;&nbsp;
   <a href="#installation">Installation</a>
-  &nbsp;·&nbsp;
+  &nbsp;&middot;&nbsp;
+  <a href="#building-from-source">Build from Source</a>
+  &nbsp;&middot;&nbsp;
+  <a href="DESIGN.md">Design System</a>
+  &nbsp;&middot;&nbsp;
   <a href="SECURITY.md">Security</a>
-  &nbsp;·&nbsp;
+  &nbsp;&middot;&nbsp;
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 ---
 
-## Overview
+## About FramePulse
 
-**FramePulse** is an Android system telemetry and floating HUD utility built with **Kotlin**, **Jetpack Compose**, and optional **Shizuku (`UID 2000`)** integration — no root required.
+FramePulse is an Android system telemetry monitor and floating HUD built with Kotlin, Jetpack Compose, and optional [Shizuku](https://shizuku.rikka.app/) (`UID 2000`) integration. It operates without root access.
 
-It relies strictly on real Android system APIs and reports device capability status transparently rather than using placebo RAM cleaners or `am kill-all`.
+Every metric and system control uses documented Android platform interfaces or sanitized `UID 2000` shell calls. FramePulse never runs `am kill-all` or placebo RAM cleaners, records original system settings in `SharedPreferences` before applying session tweaks, and restores them automatically when a game exits.
 
-### Key Features
-- **Real-Time Telemetry & Floating HUD:** FPS, 1% Low (via SurfaceFlinger), CPU/GPU load, battery temperature, power draw (W/mA), RAM, and live TCP ping/jitter. Free-position overlay with separate Portrait/Landscape coordinates.
-- **Resizable Home Screen Widget (`1×2` – `4×2`):** Adaptive layouts displaying live FPS, temperature, RAM bar, and a 1-tap HUD toggle.
-- **Network Stabilizer & App Launcher:** Wi-Fi Low-Latency Lock, background scan control, Background Data Guard, Quick Private DNS, and per-app launch profiles with automatic state restoration on exit.
-- **Customization & Localization:** Clean dark/light themes, custom Home Screen shortcut icon from gallery, and full localization in English, Indonesian, Japanese, Spanish, and Portuguese.
-- **Verified Session Benchmarks:** Records 15s+ performance sessions with client/server SHA-256 verification for global leaderboard comparison, plus CSV/PNG export.
-- **Open Build Verification:** Every release is built on GitHub Actions with `SHA256SUMS.txt` and a VirusTotal lookup link.
+### Core Capabilities
+
+| Area | What It Includes |
+| :--- | :--- |
+| **Floating HUD & Live Telemetry** | FPS, rolling 1% Low (`SurfaceFlinger`), frametime (`ms`), CPU per-core load and clocks, GPU load, RAM usage, battery temperature, power draw (`W` / `mA`), network throughput, and TCP ping/jitter (`1.1.1.1:443` with `8.8.8.8:443` fallback). Supports separate Portrait and Landscape screen coordinates, touch-through lock, and double-tap collapse. |
+| **Home Widget & Quick Tile** | Resizable Home Screen widget (`1x1` to `4x2`, 5 responsive layouts) in Liquid Glass, Slate Dark, and Frosted Light styles, paired with an Android Quick Settings tile for one-tap HUD control. |
+| **App Profiles & Network Stabilizer** | Per-game launch profiles (Android Game Mode, refresh-rate lock, `0.5x` animation scale, native resolution protection), Wi-Fi low-latency lock, background Wi-Fi scan pause, `netpolicy` background data guard with app UID whitelisting, and Private DNS presets (System, Cloudflare, Google). |
+| **Session Benchmarks & Export** | Records 15-second to 60-minute gameplay sessions with local history deltas (`Avg FPS`, `1% Low`, `Peak Temp`), CSV export to `Download/FramePulse/`, `1080x640` PNG summary cards, and optional SHA-256 verified submissions to the global leaderboard. |
+| **Themes, Custom Icon & Languages** | Slate Clean default palette plus switchable themes passing WCAG AA (`4.5:1`) contrast, interactive `512x512` gallery shortcut cropper, and localization in English, Indonesian, Japanese, Spanish, and Portuguese. |
 
 ---
 
-## Device Capabilities
+## Capability Tiers
 
-| Feature | Tier 1 — Standard | Tier 2 — Shizuku (`UID 2000`) |
+FramePulse runs immediately after granting overlay permission (Tier 1) and unlocks deeper system telemetry when paired with Shizuku (Tier 2).
+
+| Feature | Tier 1: Standard | Tier 2: Shizuku (`UID 2000`) |
 | :--- | :---: | :---: |
-| Floating HUD Overlay (*Glass, Pill, Deck, Minimal*) | ✓ | ✓ |
-| Resizable Home Screen Widget (`1×2` – `4×2`) & Quick Settings Tile | ✓ | ✓ |
-| Choreographer Frame Pacing, Thermal, Power, RAM & Network I/O | ✓ | ✓ |
-| **SurfaceFlinger** Native Frame Timing & 1% Low | — | ✓ |
-| **Android Game Mode** & Per-App Profiles | — | ✓ |
-| **Power HAL** Fixed Performance + Auto-Thermal Guard | — | ✓ |
-| **ART Compiler** (`speed-profile` / `speed` per package) | — | ✓ |
+| Floating HUD overlay (*Glass, Pill, Deck, Minimal*) | Yes | Yes |
+| Resizable Home Screen widget (`1x1` to `4x2`) & Quick Settings tile | Yes | Yes |
+| Choreographer frame pacing, battery temperature, power draw, RAM & TCP ping | Yes | Yes |
+| Wi-Fi low-latency lock (`WIFI_MODE_FULL_LOW_LATENCY`) | Yes | Yes |
+| Session benchmark recorder with CSV and PNG export | Yes | Yes |
+| `SurfaceFlinger` native layer frame timing & rolling 1% Low FPS | No | Yes |
+| Android `GameManagerService` modes & per-app refresh-rate profiles | No | Yes |
+| Power HAL fixed performance mode with thermal auto-cooldown (`>= 42C`) | No | Yes |
+| Background data guard (`netpolicy`), Wi-Fi scan control & Private DNS switch | No | Yes |
+| Per-package ART compilation (`speed-profile` / `speed`) & cache trim | No | Yes |
 
 ---
 
-## Architecture
+## Architecture & Repository Layout
 
 ```mermaid
 flowchart LR
-    A[FramePulse App<br/>Kotlin + Compose] -->|Tier 1 Standard| B[Android APIs<br/>Choreographer · Battery · RAM]
-    A -->|Tier 2 Shizuku UID 2000| C[System Services<br/>SurfaceFlinger · GameManager · PowerHAL]
-    A -->|Overlay & Widget| D[Floating HUD & Home Widget]
-    A -->|HTTPS / SHA-256 Proof| E[Cloudflare Workers<br/>Verified Leaderboard]
+    A["FramePulse App (Kotlin + Compose)"] -->|"Tier 1: Standard APIs"| B["Choreographer, BatteryManager, ActivityManager, WifiLock"]
+    A -->|"Tier 2: Shizuku UID 2000"| C["SurfaceFlinger, GameManager, Power HAL, NetPolicy"]
+    A -->|"WindowManager & AppWidget"| D["Floating HUD, Quick Tile & 5-Tier Widget"]
+    A -->|"HTTPS + SHA-256 Proof"| E["Cloudflare Worker Leaderboard API"]
+```
+
+```text
+FramePulse/
+├── app/
+│   ├── src/main/java/com/shin/framepulse/   # Compose UI, OverlayService, ShizukuShell, telemetry engines
+│   ├── src/main/res/                        # Adaptive Slate icons, 5-tier widget layouts, XML backup rules
+│   ├── src/test/java/com/shin/framepulse/   # Android JVM unit tests (JUnit 4)
+│   └── proguard-rules.pro                   # Keep rules for Shizuku Binder and Android entry points
+├── backend/
+│   ├── cloudflare_worker.js                 # Cloudflare Worker + KV verified leaderboard API
+│   ├── test_worker.mjs                      # Zero-dependency Node.js test suite for Worker endpoints
+│   └── README.md                            # API specification and Wrangler deployment notes
+├── docs/banner.svg                          # Slate Clean repository header graphic
+├── .github/workflows/                       # CI build/lint/test, signed release, beta, and Worker deploy
+├── DESIGN.md                                # Design system, WCAG AA contrast tokens, and UI decisions
+├── CONTRIBUTING.md                          # Local build instructions and contribution guidelines
+├── SECURITY.md                              # APK SHA-256 verification and vulnerability reporting policy
+└── CHANGELOG.md                             # Version history
 ```
 
 ---
 
 ## Installation
 
-1. Download the latest APK from [**GitHub Releases**](https://github.com/hinaaaq/FramePulse/releases).
-2. Install the APK and grant **Display over other apps** in the **Setup** tab.
-3. *(Optional)* Start [**Shizuku**](https://shizuku.rikka.app/) and authorize FramePulse in **Setup** to enable Tier 2 telemetry (`SurfaceFlinger`, Game Mode, and Power HAL).
+1. Download the signed APK (`FramePulse-vX.Y.Z-signed.apk`) and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/hinaaaq/FramePulse/releases/latest).
+2. *(Recommended)* Verify the file checksum before installing:
+   ```bash
+   sha256sum -c SHA256SUMS.txt
+   ```
+3. Install the APK on Android 8.0 or newer (`API 26+`), open the **Setup** tab, and grant **Display over other apps**.
+4. *(Optional)* Install and start [Shizuku](https://shizuku.rikka.app/) via Wireless Debugging, then tap **Authorize Shizuku** in FramePulse to enable Tier 2 features.
 
-All official builds are signed with a persistent release keystore, so updates install directly over previous versions without losing settings or benchmark history.
+Official releases are signed with a persistent release keystore, allowing direct upgrades over earlier installations without clearing preferences or local benchmark history.
+
+---
+
+## Building from Source
+
+### Prerequisites
+- JDK 17 (Temurin recommended)
+- Android SDK Platform 35 (`ANDROID_HOME` configured)
+- Node.js 20+ (for Cloudflare Worker API tests)
+
+### Verify & Build
+
+Run the backend test suite, Android JVM unit tests, Android Lint, and debug APK build from the repository root:
+
+```bash
+# Run Cloudflare Worker leaderboard tests
+node backend/test_worker.mjs
+
+# Run Android unit tests, Lint analysis, and assemble debug APK
+./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon
+```
+
+The generated debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. For contributor conventions and architecture rules, read [CONTRIBUTING.md](CONTRIBUTING.md) and [DESIGN.md](DESIGN.md).
 
 ---
 
 ## Support & License
 
-FramePulse is free and open source without ads or paywalls. Optional support: [Tako](https://tako.id/Lazyperson).
+FramePulse is free to download and use, with zero ads, tracking SDKs, or paywalls. Voluntary developer support is available via [Tako](https://tako.id/Lazyperson).
 
-Copyright © 2026 **Shin ([@hinaaaq](https://github.com/hinaaaq))**. See [LICENSE](LICENSE) and [SECURITY.md](SECURITY.md).
+Copyright &copy; 2026 **Shin ([@hinaaaq](https://github.com/hinaaaq))**. Source code is published for transparency, security auditing, and personal non-commercial builds under the terms in [LICENSE](LICENSE). For vulnerability disclosure, see [SECURITY.md](SECURITY.md).

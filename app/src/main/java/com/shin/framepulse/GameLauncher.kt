@@ -244,9 +244,7 @@ object GameLauncher {
     }
 
     /**
-     * Safety net for sessions orphaned by process death / missed exit detection.
-     * Does nothing while the HUD service is alive (it owns the session) or a manual
-     * Network Stabilizer toggle is on.
+     * Restores tweaks from sessions orphaned by process death unless OverlayService or manual stabilizer owns them.
      */
     fun recoverIfOrphaned() {
         if (!hasPendingRestore) return

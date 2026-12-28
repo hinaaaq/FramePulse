@@ -5,8 +5,13 @@ on:
     branches: [ main, master ]
     paths:
       - 'backend/cloudflare_worker.js'
+      - 'backend/test_worker.mjs'
       - '.github/workflows/deploy-worker.yml'
   workflow_dispatch:
+
+concurrency:
+  group: deploy-worker-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -17,10 +22,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+
+      - name: Run Worker Tests
+        run: node backend/test_worker.mjs
 
       - name: Validate Secrets
         env:
@@ -28,7 +36,7 @@ jobs:
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCOUNT" ]; then
-            echo "::error::Secret CLOUDFLARE_API_TOKEN atau CLOUDFLARE_ACCOUNT_ID belum diisi di GitHub Secrets!"
+            echo "::error::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is missing in repository Actions secrets."
             exit 1
           fi
 

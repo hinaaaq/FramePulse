@@ -24,14 +24,14 @@ async function runTests() {
   const kv = new MockKV();
   const env = { LICENSES: kv };
 
-  // 0. Missing KV binding returns clean 503 instead of crashing
+  // Missing KV binding returns 503 instead of crashing.
   {
     const noKvTop = await worker.fetch(new Request("https://api.example.com/api/leaderboard/top"), {});
     assert.equal(noKvTop.status, 503);
     assert.equal(noKvTop.headers.get("X-Content-Type-Options"), "nosniff");
   }
 
-  // 1. Payment / license endpoints are gone: everything non-leaderboard returns the plain health JSON
+  // Non-leaderboard routes return the health JSON payload.
   for (const p of ["/api/check", "/license/activate", "/webhook/midtrans", "/webhook/tako", "/webhook/gumroad", "/webhook/kofi"]) {
     const r = await worker.fetch(new Request("https://api.example.com" + p, { method: "POST", body: "{}" }), env);
     const j = await r.json();
@@ -40,7 +40,7 @@ async function runTests() {
     assert.equal(j.active, undefined);
   }
 
-  // 2. Leaderboard anti-cheat: reject fake proof, reject <15s, fair pure hardware score, anti-griefing
+  // Leaderboard validation: proof check, minimum duration, rate limiting, and nickname protection.
   {
     const badRes = await worker.fetch(
       new Request("https://api.example.com/api/leaderboard/submit", {
@@ -102,7 +102,7 @@ async function runTests() {
     assert.equal(okJson.entries[0].source, "SF", "source must be stored and returned");
     assert.equal(okJson.entries[0].ownerTag, undefined, "Internal ownerTag must not leak in public response");
 
-    // Immediate duplicate submission by same account must be rate-limited
+    // Immediate duplicate submission by same account must be rate-limited.
     const floodRes = await worker.fetch(
       new Request("https://api.example.com/api/leaderboard/submit", {
         method: "POST",
@@ -115,7 +115,7 @@ async function runTests() {
     );
     assert.equal(floodRes.status, 429, "Rapid duplicate submission must be rate-limited");
 
-    // Griefing attempt: another user tries to overwrite LegitA24 (including case-variant legita24)
+    // Another account cannot overwrite an existing nickname, including case variants.
     const griefEmail = "troll@example.com";
     const griefProof = await sha256Hex(`fp-ac-v1:${griefEmail}:${device}:${game}:12:10:60:20:STD`);
     const griefRes = await worker.fetch(
@@ -131,7 +131,7 @@ async function runTests() {
     );
     assert.equal(griefRes.status, 409, "Case-variant nickname hijack must be rejected");
 
-    // Even a HIGHER score from another account must not hijack someone else's nickname
+    // Higher score from another account still cannot take over an owned nickname.
     const hijackProof = await sha256Hex(`fp-ac-v1:${griefEmail}:${device}:${game}:140:130:30:60:SF`);
     const hijackRes = await worker.fetch(
       new Request("https://api.example.com/api/leaderboard/submit", {

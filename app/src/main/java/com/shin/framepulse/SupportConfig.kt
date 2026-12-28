@@ -3,11 +3,7 @@ package com.shin.framepulse
 import java.security.MessageDigest
 import java.util.Locale
 
-/**
- * FramePulse is 100% free: no subscriptions, no paywalls, no license checks.
- * This object only holds the voluntary "Support Developer (Tako)" URL (single source of truth),
- * the leaderboard API base URL, and developer badge recognition.
- */
+/** Leaderboard API endpoint, voluntary support link, and owner email hash check. */
 object SupportConfig {
 
     const val CLOUD_API_BASE = "https://framepulse-api.senoyasin726.workers.dev"

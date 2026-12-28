@@ -584,7 +584,7 @@ class OverlayService : Service() {
                     } else {
                         val existingTap = pendingSingleTap
                         if (existingTap != null) {
-                            // Double-tap: cancel pending single-tap so quickActionRow never flips accidentally!
+                            // Cancel pending single-tap on double-tap so quickActionRow does not toggle.
                             mainHandler.removeCallbacks(existingTap)
                             pendingSingleTap = null
                             rootContainer?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -1149,9 +1149,8 @@ class OverlayService : Service() {
     }
 
     /**
-     * Called once per second. Smartly debounced so pulling the notification shade, tweaking
-     * FramePulse itself, or completing a 25s WeChat/QQ/Browser OAuth login never tears tweaks down,
-     * while exiting to the Home Launcher restores everything cleanly in ~6 seconds.
+     * Debounces foreground changes so notification shade, settings, or OAuth logins keep session tweaks,
+     * while returning to the home launcher restores them in ~6 seconds.
      */
     private fun checkGameSessionExit() {
         if (!Prefs.sessionActive) {

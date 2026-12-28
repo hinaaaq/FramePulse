@@ -1,64 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="100%" height="100%">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-labelledby="bannerTitle bannerDesc">
+  <title id="bannerTitle">FramePulse: Android System Telemetry and Floating HUD</title>
+  <desc id="bannerDesc">Slate Clean header showing the FramePulse waveform mark and a cubic Bezier frame-pacing sparkline against a 60 FPS reference line.</desc>
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0B0F17"/>
-      <stop offset="55%" stop-color="#111827"/>
-      <stop offset="100%" stop-color="#0F172A"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#3B82F6"/>
-      <stop offset="100%" stop-color="#60A5FA"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="22%" cy="48%" r="48%">
-      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.20"/>
-      <stop offset="100%" stop-color="#0B0F17" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="glassCard" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.10"/>
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.02"/>
-    </linearGradient>
-    <linearGradient id="waveFill" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0.0"/>
+    <linearGradient id="waveArea" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#60A5FA" stop-opacity="0.0"/>
     </linearGradient>
   </defs>
 
-  <!-- Base Container -->
-  <rect width="1200" height="320" rx="22" fill="url(#bg)"/>
-  <rect width="1200" height="320" rx="22" fill="url(#glow)"/>
-  <rect x="1" y="1" width="1198" height="318" rx="21" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+  <rect width="1200" height="300" rx="20" fill="#0C0F14"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="298.5" rx="19.25" fill="none" stroke="#263042" stroke-width="1.5"/>
+  <line x1="80" y1="1.5" x2="360" y2="1.5" stroke="#60A5FA" stroke-width="1.5" stroke-opacity="0.75"/>
 
-  <!-- Subtle architectural grid -->
-  <g stroke="#94A3B8" stroke-opacity="0.05" stroke-width="1">
-    <path d="M0 80 H1200 M0 160 H1200 M0 240 H1200 M240 0 V320 M480 0 V320 M720 0 V320 M960 0 V320"/>
+  <g transform="translate(740, 68)">
+    <line x1="0" y1="74" x2="384" y2="74" stroke="#263042" stroke-width="1.5" stroke-dasharray="5 5"/>
+    <text x="384" y="64" text-anchor="end" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600">60 FPS REF</text>
+    <path d="M0 112 C48 112, 64 84, 106 86 C148 88, 168 52, 212 58 C256 64, 278 40, 322 44 C350 46, 368 42, 384 42 L384 168 L0 168 Z" fill="url(#waveArea)"/>
+    <path d="M0 112 C48 112, 64 84, 106 86 C148 88, 168 52, 212 58 C256 64, 278 40, 322 44 C350 46, 368 42, 384 42" fill="none" stroke="#60A5FA" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="384" cy="42" r="4" fill="#60A5FA"/>
   </g>
 
-  <!-- Right-side subtle frame-pacing telemetry curve -->
-  <path d="M740 245 L790 245 L830 232 L875 236 L915 190 L955 215 L1005 182 L1060 186 L1120 176 L1170 180 L1170 280 L740 280 Z" fill="url(#waveFill)"/>
-  <path d="M740 245 L790 245 L830 232 L875 236 L915 190 L955 215 L1005 182 L1060 186 L1120 176 L1170 180" fill="none" stroke="url(#accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.7"/>
-
-  <!-- Rounded-Square App Icon Mark -->
-  <g transform="translate(88, 84)">
-    <rect x="0" y="0" width="152" height="152" rx="34" fill="#141B2D" stroke="#334155" stroke-width="2"/>
-    <rect x="1" y="1" width="150" height="150" rx="33" fill="url(#glassCard)"/>
-    <polyline points="26,80 54,80 68,46 86,110 102,64 114,80 128,80" fill="none" stroke="url(#accent)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(76, 78)">
+    <rect x="0" y="0" width="144" height="144" rx="32" fill="#141820" stroke="#263042" stroke-width="1.5"/>
+    <polyline points="26,76 52,76 65,44 82,104 97,60 109,76 122,76" fill="none" stroke="#60A5FA" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 
-  <!-- Typography -->
-  <g transform="translate(278, 126)">
-    <text x="0" y="0" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="56" font-weight="800" letter-spacing="-1.2">FramePulse</text>
-    <text x="2" y="38" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="19" font-weight="500">Android System Telemetry, Floating HUD &amp; Shizuku Utility</text>
-
-    <!-- Feature Chips -->
-    <g transform="translate(0, 62)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="600">
-      <rect x="0" y="0" width="146" height="32" rx="10" fill="url(#glassCard)" stroke="#334155" stroke-width="1"/>
-      <text x="73" y="21" text-anchor="middle" fill="#CBD5E1">Kotlin · Compose</text>
-
-      <rect x="158" y="0" width="156" height="32" rx="10" fill="url(#glassCard)" stroke="#334155" stroke-width="1"/>
-      <text x="236" y="21" text-anchor="middle" fill="#CBD5E1">Shizuku UID 2000</text>
-
-      <rect x="326" y="0" width="142" height="32" rx="10" fill="#3B82F6" fill-opacity="0.16" stroke="#3B82F6" stroke-opacity="0.45" stroke-width="1"/>
-      <text x="397" y="21" text-anchor="middle" fill="#93C5FD">No Root Required</text>
-    </g>
+  <g transform="translate(256, 128)">
+    <text x="0" y="0" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="52" font-weight="800" letter-spacing="-1.2">FramePulse</text>
+    <text x="2" y="36" fill="#B0BEC5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="18.5" font-weight="500">Real-time frame pacing, thermal telemetry, and floating HUD for Android</text>
+    <text x="2" y="70" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5" font-weight="600">API 26-36  ·  Kotlin &amp; Jetpack Compose  ·  Optional Shizuku (UID 2000)  ·  No Root</text>
   </g>
 </svg>

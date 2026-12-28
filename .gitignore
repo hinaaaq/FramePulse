@@ -1,9 +1,9 @@
+# Gradle & Android Studio
 *.iml
 .gradle/
 .kotlin/
-/local.properties
 /.idea/
-.DS_Store
+/local.properties
 /build/
 /app/build/
 /captures/
@@ -19,14 +19,23 @@
 .env
 .env.*
 
-# Build & Release Artifacts
+# Release & Verification Outputs
 *.apk
 *.aab
 SHA256SUMS.txt
 release_notes.md
+beta_notes.md
+changelog_section.md
 
-# Tooling & Local Scratch
+# Backend & Node Tooling
 .wrangler/
 node_modules/
+backend/node_modules/
+
+# OS & Local Scratch
+.DS_Store
+Thumbs.db
+anti-slop/
+.antislop-pixel/
 framepulse_context.txt
 HANDOFF.md

@@ -179,10 +179,7 @@ object ShizukuPerformanceTweaks {
         return targets
     }
 
-    /**
-     * Automatic migration healer: clears any persistent `--downscale 0.85` / `game_overlay`
-     * left behind by v1.3.0 even if the user launches games directly from their Home Screen.
-     */
+    /** Clears sticky game_overlay and downscale overrides so games render at native bounds. */
     fun healLegacyDownscaleOverrides() {
         if (Prefs.downscaleHealedVersion >= CURRENT_DOWNSCALE_HEAL_VERSION) return
         if (!isShizukuReady() || healingInFlight) return
@@ -212,9 +209,7 @@ object ShizukuPerformanceTweaks {
         }
     }
 
-    /**
-     * 1-Tap Reset: Pulihkan Standby Bucket, Refresh Rate (Auto), Gaming Visual Mode, Network Stabilizer, dan Skala Game.
-     */
+    /** Restores standby buckets, auto refresh rate, visual effects, network settings, and game scale. */
     fun resetAllTweaks(): String {
         if (!isShizukuReady()) {
             return if (isId()) "Shizuku belum aktif" else "Shizuku is not active"

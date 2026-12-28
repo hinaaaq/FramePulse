@@ -260,7 +260,6 @@ private fun IconPhotoCropDialog(
                 )
                 Spacer(Modifier.height(14.dp))
 
-                // Interactive Square Crop Viewport
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

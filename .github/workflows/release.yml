@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.4.0)'
+        description: 'Release tag (e.g. v1.4.1)'
         required: true
-        default: 'v1.4.0'
+        default: 'v1.4.1'
 
 permissions:
   contents: write
@@ -61,7 +61,7 @@ jobs:
             echo "::error::Release signing secrets are incomplete."
             exit 1
           fi
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon --stacktrace
 
       - name: Package APK, SHA-256 & Optional VirusTotal Scan
         id: pkg
@@ -128,7 +128,7 @@ jobs:
             echo ""
             echo "### Installation & Upgrade"
             echo "1. Download **\`${APK}\`** below and install directly (no root required)."
-            echo "2. Signed with the permanent release keystore — updates install directly over previous releases without losing settings or benchmark history."
+            echo "2. Signed with the persistent release keystore, so updates install directly over previous releases without losing settings or benchmark history."
             echo ""
             echo "### Integrity & Verification"
             echo "- **SHA-256:** \`${SHA}\`"

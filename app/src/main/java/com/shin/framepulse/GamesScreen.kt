@@ -60,7 +60,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Entry point used by the "Games" tab in [FramePulseProApp]. */
 fun LazyListScope.gamesTabItems(
     isId: Boolean,
     accent: Color,

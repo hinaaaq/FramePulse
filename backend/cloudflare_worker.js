@@ -1,10 +1,6 @@
 /**
- * FramePulse — Verified Global Leaderboard Backend (Cloudflare Workers + KV)
- *
- * FramePulse is 100% free forever — zero subscriptions, zero paywalls, zero license keys.
- *
- * REQUIRED CLOUDFLARE DASHBOARD CONFIG:
- * 1. KV Namespace Binding : LICENSES  (stores `leaderboard:global` top 50 verified runs)
+ * Cloudflare Worker backend for the FramePulse global leaderboard.
+ * Requires KV namespace binding `LICENSES` storing key `leaderboard:global`.
  */
 
 const MIN_BENCHMARK_SECONDS = 15;
@@ -66,7 +62,6 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    // --- GLOBAL LEADERBOARD (TOP 50 + SERVER-VERIFIED BENCHMARK PROOF) ---
     if (path === "/api/leaderboard/top" && request.method === "GET") {
       if (!env || !env.LICENSES) {
         return jsonResp({ ok: false, error: "storage_unavailable" }, 503);
@@ -123,7 +118,7 @@ export default {
       const ownerTag = (await sha256Hex("fp-lb:" + email)).slice(0, 16);
       const now = Date.now();
 
-      // Fair pure hardware performance score — zero pay-to-win bonuses
+      // Weight average FPS and 1% low while penalizing thermal throttling above 35C.
       const score = Math.round(
         (fps * 8) +
         (onePctLow * 2) -

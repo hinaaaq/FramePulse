@@ -152,7 +152,7 @@ object UpdateChecker {
         }.getOrNull()
     }
 
-    private fun cleanMarkdown(raw: String): String {
+    internal fun cleanMarkdown(raw: String): String {
         if (raw.isBlank()) return ""
         return raw.lines()
             .map { line ->
@@ -166,7 +166,7 @@ object UpdateChecker {
             .joinToString("\n")
     }
 
-    private fun isNewerVersion(latest: String, current: String): Boolean {
+    internal fun isNewerVersion(latest: String, current: String): Boolean {
         val latestNoBuild = latest.substringBefore("+")
         val currentNoBuild = current.substringBefore("+")
         val latestCore = latestNoBuild.substringBefore("-")

@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Beta tag (e.g. v1.4.0-beta.1)'
+        description: 'Beta tag (e.g. v1.4.1-beta.1)'
         required: true
-        default: 'v1.4.0-beta.1'
+        default: 'v1.4.1-beta.1'
       publish_prerelease:
         description: 'Publish as GitHub pre-release'
         required: false
@@ -61,7 +61,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleBeta --no-daemon --stacktrace
+        run: ./gradlew testDebugUnitTest assembleBeta --no-daemon --stacktrace
 
       - name: Package APK & SHA-256
         id: pkg
@@ -74,7 +74,9 @@ jobs:
             TAG="${GITHUB_REF_NAME}"
           else
             SHORT_SHA=$(git rev-parse --short HEAD)
-            TAG="v1.4.0-beta.${SHORT_SHA}"
+            BASE_VER=$(sed -n 's/.*versionName = "\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
+            BASE_VER="${BASE_VER:-1.4.1}"
+            TAG="v${BASE_VER}-beta.${SHORT_SHA}"
           fi
 
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta(\.[a-zA-Z0-9]+)?$ ]]; then
