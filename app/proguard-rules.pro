@@ -9,3 +9,4 @@
 -keep class com.shin.framepulse.OverlayService { *; }
 -keep class com.shin.framepulse.FramePulseTileService { *; }
 -keep class com.shin.framepulse.FramePulseWidgetProvider { *; }
+-keep class com.shin.framepulse.FramePulseWidgetActionReceiver { *; }

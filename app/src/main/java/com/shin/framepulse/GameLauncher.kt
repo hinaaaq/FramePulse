@@ -174,14 +174,24 @@ object GameLauncher {
         }
 
     private fun applyShizukuProfile(pkg: String, mode: GameLaunchMode, preset: GamePreset?): Boolean {
-        // Use 0.5x scale (never 0x) after saving previous value so Android ValueAnimators do not stall.
+        // Save original animator_duration_scale and never increase 0.0 (Remove Animations) to 0.5x (#06).
+        var targetScale = "0.5"
         if (!Prefs.sessionAnimModified) {
             val (_, raw) = ShizukuShell.exec("settings get global animator_duration_scale", 5_000L)
             val prev = raw.trim().takeIf { animRegex.matches(it) } ?: "null"
             Prefs.sessionPrevAnimScales = prev
             Prefs.sessionAnimModified = true
+            val prevFloat = prev.toFloatOrNull()
+            if (prevFloat != null && prevFloat <= 0.5f) {
+                targetScale = prev
+            }
+        } else {
+            val prevFloat = Prefs.sessionPrevAnimScales.toFloatOrNull()
+            if (prevFloat != null && prevFloat <= 0.5f) {
+                targetScale = Prefs.sessionPrevAnimScales
+            }
         }
-        ShizukuShell.exec("settings put global animator_duration_scale 0.5", 5_000L)
+        ShizukuShell.exec("settings put global animator_duration_scale $targetScale", 5_000L)
 
         val modeName = when (mode) {
             GameLaunchMode.BALANCED -> "standard"
@@ -247,6 +257,7 @@ object GameLauncher {
      * Restores tweaks from sessions orphaned by process death unless OverlayService or manual stabilizer owns them.
      */
     fun recoverIfOrphaned() {
+        runCatching { GameBooster.recoverOrphanedFixedPerf() }
         if (!hasPendingRestore) return
         if (OverlayService.isRunning || NetworkStabilizer.manualOn) return
         if (Prefs.sessionActive && System.currentTimeMillis() - Prefs.sessionStartMs < 20_000L) return

@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -37,44 +38,7 @@ class FramePulseWidgetProvider : AppWidgetProvider() {
         updateSingleWidget(context.applicationContext, appWidgetManager, appWidgetId, null)
     }
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        val appCtx = context.applicationContext
-        when (intent.action) {
-            ACTION_TOGGLE_HUD -> {
-                Prefs.init(appCtx)
-                if (!Settings.canDrawOverlays(appCtx)) {
-                    runCatching {
-                        appCtx.startActivity(
-                            Intent(appCtx, MainActivity::class.java).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                        )
-                    }
-                    refreshAll(appCtx, overrideRunning = false)
-                } else if (OverlayService.isRunning) {
-                    runCatching { appCtx.stopService(Intent(appCtx, OverlayService::class.java)) }
-                    // Optimistic update avoids race before onDestroy runs
-                    refreshAll(appCtx, overrideRunning = false)
-                } else {
-                    val started = runCatching {
-                        ContextCompat.startForegroundService(
-                            appCtx,
-                            Intent(appCtx, OverlayService::class.java).apply {
-                                action = OverlayService.ACTION_START
-                            }
-                        )
-                        true
-                    }.getOrDefault(false)
-                    refreshAll(appCtx, overrideRunning = started)
-                }
-            }
-            ACTION_REFRESH -> {
-                refreshAll(appCtx, overrideRunning = null)
-            }
-        }
-    }
-
+    // System AppWidget broadcasts only; interactive button PendingIntents target non-exported FramePulseWidgetActionReceiver.
     companion object {
         const val ACTION_TOGGLE_HUD = "com.shin.framepulse.widget.ACTION_TOGGLE_HUD"
         const val ACTION_REFRESH = "com.shin.framepulse.widget.ACTION_REFRESH"
@@ -281,14 +245,14 @@ class FramePulseWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.widget_title, openPi)
             }
 
-            val toggleIntent = Intent(context, FramePulseWidgetProvider::class.java).apply {
+            val toggleIntent = Intent(context, FramePulseWidgetActionReceiver::class.java).apply {
                 action = ACTION_TOGGLE_HUD
             }
             val togglePi = PendingIntent.getBroadcast(context, 102, toggleIntent, flags)
             views.setOnClickPendingIntent(R.id.widget_btn_hud, togglePi)
 
             if (layoutId == R.layout.widget_framepulse) {
-                val refreshIntent = Intent(context, FramePulseWidgetProvider::class.java).apply {
+                val refreshIntent = Intent(context, FramePulseWidgetActionReceiver::class.java).apply {
                     action = ACTION_REFRESH
                 }
                 val refreshPi = PendingIntent.getBroadcast(context, 103, refreshIntent, flags)
@@ -296,6 +260,48 @@ class FramePulseWidgetProvider : AppWidgetProvider() {
             }
 
             return views
+        }
+    }
+}
+
+/**
+ * Non-exported receiver (`android:exported="false"`) invoked exclusively by FramePulse's own
+ * widget PendingIntents so third-party apps cannot toggle OverlayService or trigger Shizuku boosts.
+ */
+class FramePulseWidgetActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val appCtx = context.applicationContext
+        when (intent.action) {
+            FramePulseWidgetProvider.ACTION_TOGGLE_HUD -> {
+                Prefs.init(appCtx)
+                if (!Settings.canDrawOverlays(appCtx)) {
+                    runCatching {
+                        appCtx.startActivity(
+                            Intent(appCtx, MainActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                        )
+                    }
+                    FramePulseWidgetProvider.refreshAll(appCtx, overrideRunning = false)
+                } else if (OverlayService.isRunning) {
+                    runCatching { appCtx.stopService(Intent(appCtx, OverlayService::class.java)) }
+                    FramePulseWidgetProvider.refreshAll(appCtx, overrideRunning = false)
+                } else {
+                    val started = runCatching {
+                        ContextCompat.startForegroundService(
+                            appCtx,
+                            Intent(appCtx, OverlayService::class.java).apply {
+                                action = OverlayService.ACTION_START
+                            }
+                        )
+                        true
+                    }.getOrDefault(false)
+                    FramePulseWidgetProvider.refreshAll(appCtx, overrideRunning = started)
+                }
+            }
+            FramePulseWidgetProvider.ACTION_REFRESH -> {
+                FramePulseWidgetProvider.refreshAll(appCtx, overrideRunning = null)
+            }
         }
     }
 }

@@ -64,7 +64,9 @@ data class LeaderboardEntry(
     val isOwner: Boolean
 )
 
-private fun computeLeaderboardProof(
+internal fun computeLeaderboardProofV2(
+    clientKey: String,
+    timestampMs: Long,
     email: String,
     device: String,
     game: String,
@@ -75,7 +77,8 @@ private fun computeLeaderboardProof(
     source: String
 ): String {
     val cleanEmail = email.trim().lowercase(Locale.US)
-    val raw = "fp-ac-v1:$cleanEmail:$device:$game:$avgFps:$onePctLow:$tempC:$durationSec:$source"
+    val cleanKey = clientKey.trim().lowercase(Locale.US)
+    val raw = "fp-ac-v2:$cleanKey:$timestampMs:$cleanEmail:$device:$game:$avgFps:$onePctLow:$tempC:$durationSec:$source"
     val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
     return digest.joinToString("") { "%02x".format(it) }
 }
@@ -164,7 +167,11 @@ suspend fun submitLeaderboardScore(
         val tempC = benchmark.peakTempC.roundToInt().coerceIn(20, 65)
         val durationSec = benchmark.durationSec.coerceAtLeast(1)
         val source = if (benchmark.sourceLabel == "SF") "SF" else "STD"
-        val proof = computeLeaderboardProof(
+        val clientKey = Prefs.getOrCreateLeaderboardClientKey()
+        val timestampMs = System.currentTimeMillis()
+        val proof = computeLeaderboardProofV2(
+            clientKey = clientKey,
+            timestampMs = timestampMs,
             email = email,
             device = deviceName,
             game = cleanGame,
@@ -177,6 +184,8 @@ suspend fun submitLeaderboardScore(
 
         val payload = JSONObject()
             .put("email", email)
+            .put("clientKey", clientKey)
+            .put("timestampMs", timestampMs)
             .put("nickname", nickname)
             .put("device", deviceName)
             .put("game", cleanGame)
@@ -438,8 +447,8 @@ fun LeaderboardDialog(email: String, isOwner: Boolean, onDismiss: () -> Unit) {
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    if (isId) "Anti-Cheat aktif: FPS & suhu dikunci langsung dari rekaman Benchmark Recorder."
-                    else "Anti-Cheat active: FPS & thermals are locked directly from Benchmark Recorder sessions.",
+                    if (isId) "Skor dikunci langsung dari sesi Benchmark Recorder dengan kunci perangkat unik."
+                    else "Scores are locked directly from Benchmark Recorder sessions with a per-install device key.",
                     color = TextSecondary,
                     fontSize = 11.sp,
                     lineHeight = 15.sp

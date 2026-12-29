@@ -103,22 +103,100 @@ object ShizukuPerformanceTweaks {
         }
     }
 
+    private val safeScaleRegex = Regex("^(null|[0-9]+(\\.[0-9]+)?)$")
+    private val safeBlurRegex = Regex("^(null|0|1)$")
+
+    internal fun targetFastScale(savedOriginal: String): String {
+        val parsed = savedOriginal.trim().toFloatOrNull()
+        return if (parsed != null && parsed <= 0.5f) savedOriginal.trim() else "0.5"
+    }
+
+    internal fun buildRestoreSettingCmd(settingKey: String, savedOriginal: String, defaultFallback: String): String {
+        val clean = savedOriginal.trim()
+        return when {
+            clean == "null" -> "settings delete global $settingKey >/dev/null 2>&1; true"
+            clean.isNotEmpty() && safeScaleRegex.matches(clean) -> "settings put global $settingKey $clean"
+            else -> "settings put global $settingKey $defaultFallback"
+        }
+    }
+
+    private fun snapshotOriginalVisualSettingsIfNeeded() {
+        if (Prefs.visualOrigSaved || !isShizukuReady()) return
+        val (ok, out) = ShizukuShell.exec(
+            "w=\$(settings get global window_animation_scale); " +
+                "t=\$(settings get global transition_animation_scale); " +
+                "a=\$(settings get global animator_duration_scale); " +
+                "b=\$(settings get global disable_window_blurs); " +
+                "printf '%s|%s|%s|%s\\n' \"\$w\" \"\$t\" \"\$a\" \"\$b\"",
+            timeoutMs = 6_000L
+        )
+        if (!ok) return
+        val parts = out.lines().lastOrNull()?.trim()?.split('|').orEmpty()
+        if (parts.size < 4) return
+        val w = parts[0].trim().takeIf { safeScaleRegex.matches(it) } ?: "1.0"
+        val t = parts[1].trim().takeIf { safeScaleRegex.matches(it) } ?: "1.0"
+        val a = parts[2].trim().takeIf { safeScaleRegex.matches(it) } ?: "1.0"
+        val b = parts[3].trim().takeIf { safeBlurRegex.matches(it) } ?: "0"
+        Prefs.origWindowAnimScale = w
+        Prefs.origTransitionAnimScale = t
+        Prefs.origAnimatorDurationScale = a
+        Prefs.origDisableWindowBlurs = b
+        Prefs.visualOrigSaved = true
+    }
+
+    fun applyFastAnimationScalesPreservingOriginal(): Boolean {
+        if (!isShizukuReady()) return false
+        snapshotOriginalVisualSettingsIfNeeded()
+        val wTarget = targetFastScale(Prefs.origWindowAnimScale)
+        val tTarget = targetFastScale(Prefs.origTransitionAnimScale)
+        val aTarget = targetFastScale(Prefs.origAnimatorDurationScale)
+        val cmd = "settings put global window_animation_scale $wTarget && " +
+            "settings put global transition_animation_scale $tTarget && " +
+            "settings put global animator_duration_scale $aTarget"
+        return ShizukuShell.exec(cmd, timeoutMs = 6_000L).first
+    }
+
+    fun restoreOriginalVisualSettings(includeBlurs: Boolean): Pair<Boolean, String> {
+        val cmds = mutableListOf<String>()
+        if (includeBlurs) {
+            val origBlur = Prefs.origDisableWindowBlurs.takeIf { Prefs.visualOrigSaved && safeBlurRegex.matches(it) } ?: "0"
+            cmds.add(buildRestoreSettingCmd("disable_window_blurs", origBlur, "0"))
+        }
+        val origW = if (Prefs.visualOrigSaved) Prefs.origWindowAnimScale else "1.0"
+        val origT = if (Prefs.visualOrigSaved) Prefs.origTransitionAnimScale else "1.0"
+        val origA = if (Prefs.visualOrigSaved) Prefs.origAnimatorDurationScale else "1.0"
+        cmds.add(buildRestoreSettingCmd("window_animation_scale", origW, "1.0"))
+        cmds.add(buildRestoreSettingCmd("transition_animation_scale", origT, "1.0"))
+        cmds.add(buildRestoreSettingCmd("animator_duration_scale", origA, "1.0"))
+        val res = ShizukuShell.exec(cmds.joinToString(" && "), timeoutMs = 8_000L)
+        if (res.first && includeBlurs) {
+            Prefs.visualOrigSaved = false
+        }
+        return res
+    }
+
     fun setGamingVisualMode(enabled: Boolean): String {
-        val blur = if (enabled) 1 else 0
-        val scale = if (enabled) "0.5" else "1.0"
-        val cmd = "settings put global disable_window_blurs $blur && " +
-            "settings put global window_animation_scale $scale && " +
-            "settings put global transition_animation_scale $scale && " +
-            "settings put global animator_duration_scale $scale"
-        val (ok, err) = ShizukuShell.exec(cmd)
+        val (ok, err) = if (enabled) {
+            snapshotOriginalVisualSettingsIfNeeded()
+            val wTarget = targetFastScale(Prefs.origWindowAnimScale)
+            val tTarget = targetFastScale(Prefs.origTransitionAnimScale)
+            val aTarget = targetFastScale(Prefs.origAnimatorDurationScale)
+            val cmd = "settings put global disable_window_blurs 1 && " +
+                "settings put global window_animation_scale $wTarget && " +
+                "settings put global transition_animation_scale $tTarget && " +
+                "settings put global animator_duration_scale $aTarget"
+            ShizukuShell.exec(cmd)
+        } else {
+            restoreOriginalVisualSettings(includeBlurs = true)
+        }
         return if (ok) {
             Prefs.gamingVisualMode = enabled
             if (enabled) {
-                if (isId()) "Gaming Visual Mode AKTIF (Blur OFF, Animasi 0.5x)"
-                else "Gaming Visual Mode ON (Blur OFF, 0.5x Anim)"
+                if (isId()) "Gaming Visual Mode AKTIF (Blur OFF, Animasi Cepat)"
+                else "Gaming Visual Mode ON (Blur OFF, Fast Anim)"
             } else {
-                if (isId()) "Gaming Visual Mode NONAKTIF (Normal)"
-                else "Gaming Visual Mode OFF (Normal)"
+                if (isId()) "Gaming Visual Mode NONAKTIF (Setelan Asli Dipulihkan)"
+                else "Gaming Visual Mode OFF (Original Settings Restored)"
             }
         } else {
             val fallback = if (isId()) "Cek izin Shizuku" else "Check Shizuku permission"
@@ -209,14 +287,16 @@ object ShizukuPerformanceTweaks {
         }
     }
 
-    /** Restores standby buckets, auto refresh rate, visual effects, network settings, and game scale. */
+    /** Restores standby buckets, auto refresh rate, visual effects, Power HAL, network settings, and game scale. */
     fun resetAllTweaks(): String {
         if (!isShizukuReady()) {
             return if (isId()) "Shizuku belum aktif" else "Shizuku is not active"
         }
         NetworkStabilizer.manualOn = false
+        Prefs.turboFixedPerf = false
         runCatching { GameLauncher.restoreAll() }
         runCatching { NetworkStabilizer.deactivate() }
+        runCatching { GameBooster.setFixedPerformanceMode(false) }
         runCatching { GameBooster.shutdownSafely() }
         restoreStandbyBuckets()
         applyRefreshRateLock(0)
@@ -236,9 +316,9 @@ object ShizukuPerformanceTweaks {
             Prefs.downscaleHealedVersion = CURRENT_DOWNSCALE_HEAL_VERSION
         }
         return if (isId()) {
-            "Semua tweak dipulihkan (Standby Active, Hz Auto, Visual, Jaringan & Skala Game Normal)"
+            "Semua tweak dipulihkan (Standby Active, Hz Auto, Visual, Power HAL, Jaringan & Skala Game Normal)"
         } else {
-            "All tweaks restored (Standby Active, Auto Hz, Normal Visuals, Network & Game Scale)"
+            "All tweaks restored (Standby Active, Auto Hz, Original Visuals, Power HAL, Network & Game Scale)"
         }
     }
 }

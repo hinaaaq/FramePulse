@@ -2490,6 +2490,8 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                                     val msg = withContext(Dispatchers.IO) { ShizukuPerformanceTweaks.resetAllTweaks() }
                                                     visualMode = Prefs.gamingVisualMode
                                                     lockedHz = Prefs.lockedRefreshRateHz
+                                                    turboFixedPerf = Prefs.turboFixedPerf
+                                                    fixedPerfLive = GameBooster.isFixedPerfActive
                                                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                                 }
                                             }

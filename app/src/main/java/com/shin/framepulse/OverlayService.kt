@@ -1157,6 +1157,12 @@ class OverlayService : Service() {
             trackedSessionStartMs = 0L
             return
         }
+        // Without Shizuku, Android 8+ exposes no foreground package sensor (`activeForegroundPkg` stays null).
+        // Keep the HUD and Wi-Fi lock alive until the user stops the HUD or ends the session manually.
+        if (!monitor.isShizukuReady()) {
+            sessionAwayScore = 0
+            return
+        }
         val start = Prefs.sessionStartMs
         if (start != trackedSessionStartMs) {
             trackedSessionStartMs = start
@@ -1172,10 +1178,7 @@ class OverlayService : Service() {
                 sessionAwayScore = 0
             }
             fg.isBlank() -> {
-                // Without Shizuku foreground tracking, still auto-restore after idle timeout if user never stayed in-game
-                if (!monitor.isShizukuReady() && System.currentTimeMillis() - start > NEVER_OPENED_TIMEOUT_MS) {
-                    sessionAwayScore += 5
-                }
+                // Transient blank focus (e.g., lockscreen or display switch); wait for a concrete package read.
             }
             fg in EXEMPT_SESSION_PKGS || fg.startsWith("com.android.systemui") -> {
                 // Transient system UI, permission dialog, or FramePulse settings: never count away

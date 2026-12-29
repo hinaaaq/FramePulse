@@ -121,6 +121,10 @@ object GameBooster {
             if (!enable) isFixedPerfActive = false
             return false
         }
+        if (enable) {
+            // Persist before calling Power HAL so an unexpected process kill can still recover (#05).
+            runCatching { Prefs.fixedPerfModified = true }
+        }
         val flag = if (enable) "true" else "false"
         val (codeOk, out) = ShizukuShell.exec("cmd power set-fixed-performance-mode-enabled $flag", timeoutMs = 8_000L)
         val unsupported = out.contains("not supported", ignoreCase = true) ||
@@ -129,19 +133,38 @@ object GameBooster {
         val ok = (codeOk && !unsupported)
         if (!enable) {
             isFixedPerfActive = false
+            if (codeOk || unsupported) {
+                runCatching { Prefs.fixedPerfModified = false }
+            }
         } else if (ok) {
             isFixedPerfActive = true
+        } else {
+            isFixedPerfActive = false
+            runCatching { Prefs.fixedPerfModified = false }
         }
         return ok
     }
 
     fun checkThermalGuard(tempC: Float) {
-        if (!isFixedPerfActive) return
+        val persistedMod = runCatching { Prefs.fixedPerfModified }.getOrDefault(false)
+        if (!isFixedPerfActive && !persistedMod) return
         val limit = Prefs.turboThermalLimitC
         if (tempC >= limit) {
             setFixedPerformanceMode(false)
             isThermalCooldown = true
             lastBoostSummary = "Thermal Guard: PerfHAL OFF (${String.format(Locale.US, "%.1f", tempC)}°C)"
+        }
+    }
+
+    /** Releases orphaned Power HAL locks left behind if the app process died while HUD was not running (#05). */
+    fun recoverOrphanedFixedPerf() {
+        val persistedMod = runCatching { Prefs.fixedPerfModified }.getOrDefault(false)
+        if (!persistedMod) return
+        val userKeptToggleOn = runCatching { Prefs.turboFixedPerf }.getOrDefault(false)
+        if (!OverlayService.isRunning && !userKeptToggleOn) {
+            setFixedPerformanceMode(false)
+        } else {
+            isFixedPerfActive = true
         }
     }
 
@@ -169,7 +192,8 @@ object GameBooster {
     }
 
     fun shutdownSafely() {
-        if (isFixedPerfActive) {
+        val persistedMod = runCatching { Prefs.fixedPerfModified }.getOrDefault(false)
+        if (isFixedPerfActive || persistedMod) {
             setFixedPerformanceMode(false)
         }
         isThermalCooldown = false
@@ -204,6 +228,8 @@ object GameBooster {
                 "Could not apply Game Mode for ${preset.name} on this ROM"
             }
         }
+        // Only adjust global animation scales after confirming the target game is installed and configured (#06).
+        ShizukuPerformanceTweaks.applyFastAnimationScalesPreservingOriginal()
         preset.packages.firstOrNull()?.let { firstPkg ->
             val safe = ShizukuShell.sanitizePackage(firstPkg)
             if (safe.isNotEmpty() && Prefs.lastGamePackage.isBlank()) {
@@ -227,6 +253,9 @@ object GameBooster {
             return false to if (isId()) "Shizuku belum aktif." else "Shizuku is not active."
         }
         val (ok, _) = ShizukuShell.exec(GameProfileEngine.buildResetScript(preset), timeoutMs = 12_000L)
+        if (ok && !Prefs.gamingVisualMode && !Prefs.sessionActive) {
+            ShizukuPerformanceTweaks.restoreOriginalVisualSettings(includeBlurs = false)
+        }
         return if (ok) {
             true to if (isId()) "Setelan ${preset.name} dikembalikan ke normal" else "${preset.name} settings restored to default"
         } else {

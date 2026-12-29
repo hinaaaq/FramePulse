@@ -89,12 +89,9 @@ object GameProfileEngine {
         val fps = preset.targetFps.coerceIn(30, 144)
 
         return buildString {
-            // Use 0.5x instead of 0x so ValueAnimator-dependent UIs/games never freeze.
+            // Only configure installed packages; global animation scales are snapshotted & applied separately (#06).
             // Always keep downscale disabled so One UI / Android 14-16 games never crop or zoom.
             append("found=0; ok=0; ")
-            append("settings put global window_animation_scale 0.5 >/dev/null 2>&1; ")
-            append("settings put global transition_animation_scale 0.5 >/dev/null 2>&1; ")
-            append("settings put global animator_duration_scale 0.5 >/dev/null 2>&1; ")
             for (rawPkg in preset.packages) {
                 val pkg = ShizukuShell.sanitizePackage(rawPkg)
                 if (pkg.isEmpty()) continue
@@ -111,9 +108,6 @@ object GameProfileEngine {
 
     fun buildResetScript(preset: GamePreset): String {
         return buildString {
-            append("settings put global window_animation_scale 1.0 >/dev/null 2>&1; ")
-            append("settings put global transition_animation_scale 1.0 >/dev/null 2>&1; ")
-            append("settings put global animator_duration_scale 1.0 >/dev/null 2>&1; ")
             for (rawPkg in preset.packages) {
                 val pkg = ShizukuShell.sanitizePackage(rawPkg)
                 if (pkg.isEmpty()) continue

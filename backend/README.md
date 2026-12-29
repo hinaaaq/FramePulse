@@ -6,13 +6,14 @@ Zero-dependency Cloudflare Worker backing the verified benchmark leaderboard in 
 
 | Method | Path | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/leaderboard/top` | Returns up to 30 sanitized top benchmark entries (`Cache-Control: public, max-age=15`). Internal `ownerTag` hashes are stripped before responding. |
-| `POST` | `/api/leaderboard/submit` | Validates a recorded benchmark run (`15s` to `3600s`), checks constant-time SHA-256 session proof, enforces a 30-second per-account/per-game cooldown, prevents case-insensitive nickname hijacking, and stores the top 50 scores in Cloudflare KV. |
+| `GET` | `/api/leaderboard/top` | Returns up to 30 sanitized top benchmark entries (`Cache-Control: public, max-age=15`) merged across sharded KV records. Internal `ownerTag` and `hasClientKey` fields are stripped before responding. |
+| `POST` | `/api/leaderboard/submit` | Validates a recorded benchmark run (`15s` to `3600s`), checks constant-time `v2` SHA-256 session proof with per-install 256-bit `clientKey` and 5-minute timestamp window, enforces 30-second per-account and per-IP cooldowns, serializes writes against KV races, and prevents case-insensitive nickname hijacking. |
 | `GET` | `/` | Health check returning service metadata. |
 
-## Storage Binding
+## Storage & Secrets
 
-Configure one Cloudflare KV namespace binding named `LICENSES` on the `framepulse-api` Worker. It stores the leaderboard JSON array under key `leaderboard:global`.
+- **KV Binding:** `LICENSES` stores individual sharded entries (`lb:entry:<game>:<nick>`), short-lived rate-limit keys (`lb:rl:*`), and the merged top-50 snapshot (`leaderboard:global`).
+- **Optional Secret:** `OWNER_API_SECRET` gates the `isOwner` developer badge via constant-time verification of the `X-FramePulse-Owner-Key` header (never granted from client-supplied email alone).
 
 ## Local Testing & Deployment
 

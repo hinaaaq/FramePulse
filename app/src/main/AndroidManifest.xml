@@ -58,13 +58,15 @@
             android:label="@string/widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.shin.framepulse.widget.ACTION_TOGGLE_HUD" />
-                <action android:name="com.shin.framepulse.widget.ACTION_REFRESH" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/framepulse_widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".FramePulseWidgetActionReceiver"
+            android:exported="false" />
 
         <activity
             android:name=".CrashActivity"

@@ -54,7 +54,49 @@ class FramePulseCoreTest {
         assertTrue(applyScript.contains("'com.valid.game'"))
         assertFalse(applyScript.contains("reboot"))
         assertTrue(applyScript.contains("--downscale disable"))
-        assertTrue(applyScript.contains("animator_duration_scale 0.5"))
+        assertFalse(
+            "Preset apply script must not mutate global animation scales before checking package presence",
+            applyScript.contains("settings put global")
+        )
+        val resetScript = GameProfileEngine.buildResetScript(injected)
+        assertFalse(resetScript.contains("settings put global"))
+    }
+
+    @Test
+    fun animationScaleHelpers_preserveReducedMotionAndSanitizeRestoreCommands() {
+        assertEquals("0.0", ShizukuPerformanceTweaks.targetFastScale("0.0"))
+        assertEquals("0", ShizukuPerformanceTweaks.targetFastScale("0"))
+        assertEquals("0.25", ShizukuPerformanceTweaks.targetFastScale("0.25"))
+        assertEquals("0.5", ShizukuPerformanceTweaks.targetFastScale("1.0"))
+        assertEquals("0.5", ShizukuPerformanceTweaks.targetFastScale("1.5"))
+        assertEquals("0.5", ShizukuPerformanceTweaks.targetFastScale("null"))
+
+        assertEquals(
+            "settings put global animator_duration_scale 0.0",
+            ShizukuPerformanceTweaks.buildRestoreSettingCmd("animator_duration_scale", "0.0", "1.0")
+        )
+        assertEquals(
+            "settings delete global animator_duration_scale >/dev/null 2>&1; true",
+            ShizukuPerformanceTweaks.buildRestoreSettingCmd("animator_duration_scale", "null", "1.0")
+        )
+        assertEquals(
+            "settings put global animator_duration_scale 1.0",
+            ShizukuPerformanceTweaks.buildRestoreSettingCmd("animator_duration_scale", "1.0; id", "1.0")
+        )
+    }
+
+    @Test
+    fun leaderboardProofV2_bindsClientKeyAndTimestampDeterministically() {
+        val keyA = "a".repeat(64)
+        val keyB = "b".repeat(64)
+        val p1 = computeLeaderboardProofV2(keyA, 1735450000000L, "User@Example.com", "Pixel 8", "MLBB", 90, 84, 38, 60, "SF")
+        val p2 = computeLeaderboardProofV2(keyA, 1735450000000L, "user@example.com", "Pixel 8", "MLBB", 90, 84, 38, 60, "SF")
+        val pDiffKey = computeLeaderboardProofV2(keyB, 1735450000000L, "user@example.com", "Pixel 8", "MLBB", 90, 84, 38, 60, "SF")
+        val pDiffTs = computeLeaderboardProofV2(keyA, 1735450000001L, "user@example.com", "Pixel 8", "MLBB", 90, 84, 38, 60, "SF")
+        assertEquals(64, p1.length)
+        assertEquals(p1, p2)
+        assertFalse(p1 == pDiffKey)
+        assertFalse(p1 == pDiffTs)
     }
 
     @Test

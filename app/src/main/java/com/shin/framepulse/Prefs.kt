@@ -351,4 +351,46 @@ object Prefs {
     var widgetStyle: Int
         get() = sp().getInt("widget_style", 0).coerceIn(0, 2)
         set(v) = sp().edit().putInt("widget_style", v.coerceIn(0, 2)).apply()
+
+    /**
+     * Per-install 256-bit random token (64 hex chars) bound to leaderboard nickname claims so
+     * knowing a user's email cannot hijack or rate-limit their leaderboard entry.
+     */
+    fun getOrCreateLeaderboardClientKey(): String = synchronized(this) {
+        val existing = sp().getString("lb_client_key_v2", "") ?: ""
+        if (existing.length == 64 && existing.all { it in '0'..'9' || it in 'a'..'f' }) {
+            return existing
+        }
+        val bytes = ByteArray(32)
+        java.security.SecureRandom().nextBytes(bytes)
+        val generated = bytes.joinToString("") { "%02x".format(it) }
+        sp().edit().putString("lb_client_key_v2", generated).commit()
+        generated
+    }
+
+    /** Persisted before enabling Power HAL fixed performance mode so process death never leaves it stuck (#05). */
+    var fixedPerfModified: Boolean
+        get() = sp().getBoolean("fixed_perf_modified", false)
+        set(v) = sp().edit().putBoolean("fixed_perf_modified", v).apply()
+
+    /** Tracks saved pre-tweak global animation scales and window blur preference (#06). */
+    var visualOrigSaved: Boolean
+        get() = sp().getBoolean("visual_orig_saved", false)
+        set(v) = sp().edit().putBoolean("visual_orig_saved", v).apply()
+
+    var origWindowAnimScale: String
+        get() = sp().getString("orig_win_anim_scale", "") ?: ""
+        set(v) = sp().edit().putString("orig_win_anim_scale", v).apply()
+
+    var origTransitionAnimScale: String
+        get() = sp().getString("orig_trans_anim_scale", "") ?: ""
+        set(v) = sp().edit().putString("orig_trans_anim_scale", v).apply()
+
+    var origAnimatorDurationScale: String
+        get() = sp().getString("orig_animator_dur_scale", "") ?: ""
+        set(v) = sp().edit().putString("orig_animator_dur_scale", v).apply()
+
+    var origDisableWindowBlurs: String
+        get() = sp().getString("orig_disable_win_blurs", "") ?: ""
+        set(v) = sp().edit().putString("orig_disable_win_blurs", v).apply()
 }
