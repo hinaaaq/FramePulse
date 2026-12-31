@@ -25,15 +25,29 @@ data class BenchmarkAdvancedMetrics(
 
 object BenchmarkExporter {
 
-    fun computeMetrics(summary: BenchmarkSummary, fpsSamples: List<Int>): BenchmarkAdvancedMetrics {
-        val avgFt = if (summary.avgFps.isFinite() && summary.avgFps > 0.1f) 1000f / summary.avgFps else 0f
-        val valid = fpsSamples.filter { it > 0 }
-        val threshold = (summary.avgFps * 0.78f).coerceAtLeast(24f)
-        val stutters = if (valid.isNotEmpty()) {
-            valid.count { it < threshold }
+    fun computeMetrics(
+        summary: BenchmarkSummary,
+        fpsSamples: List<Int>,
+        frameTimesMs: List<Float> = TelemetryHub.lastSessionFrameTimesMs
+    ): BenchmarkAdvancedMetrics {
+        val validFt = frameTimesMs.filter { it.isFinite() && it > 0f }
+        val avgFt = when {
+            validFt.size >= 15 -> validFt.average().toFloat()
+            summary.avgFps.isFinite() && summary.avgFps > 0.1f -> 1000f / summary.avgFps
+            else -> 0f
+        }
+        val stutters = if (validFt.size >= 15) {
+            val spikeThresholdMs = ((1000f / summary.avgFps.coerceAtLeast(1f)) * 1.45f).coerceAtLeast(22f)
+            validFt.count { it > spikeThresholdMs }
         } else {
-            val gap = (summary.avgFps - summary.onePercentLowFps).coerceAtLeast(0f)
-            (gap / 4f).toInt()
+            val valid = fpsSamples.filter { it > 0 }
+            val threshold = (summary.avgFps * 0.78f).coerceAtLeast(24f)
+            if (valid.isNotEmpty()) {
+                valid.count { it < threshold }
+            } else {
+                val gap = (summary.avgFps - summary.onePercentLowFps).coerceAtLeast(0f)
+                (gap / 4f).toInt()
+            }
         }
         val stability = if (summary.avgFps.isFinite() && summary.avgFps > 0f) {
             ((summary.onePercentLowFps / summary.avgFps) * 100f).toInt().coerceIn(0, 100)
@@ -46,9 +60,14 @@ object BenchmarkExporter {
         )
     }
 
-    fun exportCsv(context: Context, summary: BenchmarkSummary, fpsSamples: List<Int>): String? {
+    fun exportCsv(
+        context: Context,
+        summary: BenchmarkSummary,
+        fpsSamples: List<Int>,
+        frameTimesMs: List<Float> = TelemetryHub.lastSessionFrameTimesMs
+    ): String? {
         return runCatching {
-            val metrics = computeMetrics(summary, fpsSamples)
+            val metrics = computeMetrics(summary, fpsSamples, frameTimesMs)
             val safeTs = System.currentTimeMillis()
             val fileName = "FramePulse_Benchmark_${safeTs}.csv"
 
@@ -69,9 +88,17 @@ object BenchmarkExporter {
             sb.appendLine("Source,\"${summary.sourceLabel}\"")
             sb.appendLine()
             sb.appendLine("SampleIndex,FPS,FrameTimeMs")
-            fpsSamples.forEachIndexed { idx, fps ->
-                val ft = if (fps > 0) 1000f / fps else 0f
-                sb.appendLine("${idx + 1},$fps,${String.format(Locale.US, "%.2f", ft)}")
+            val validFt = frameTimesMs.filter { it.isFinite() && it > 0f }
+            if (validFt.size >= 15) {
+                validFt.forEachIndexed { idx, ft ->
+                    val instFps = (1000f / ft.coerceAtLeast(1f)).toInt().coerceIn(1, 240)
+                    sb.appendLine("${idx + 1},$instFps,${String.format(Locale.US, "%.2f", ft)}")
+                }
+            } else {
+                fpsSamples.forEachIndexed { idx, fps ->
+                    val ft = if (fps > 0) 1000f / fps else 0f
+                    sb.appendLine("${idx + 1},$fps,${String.format(Locale.US, "%.2f", ft)}")
+                }
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -108,7 +135,6 @@ object BenchmarkExporter {
     fun exportPngCard(context: Context, summary: BenchmarkSummary, fpsSamples: List<Int>): String? {
         var bmp: Bitmap? = null
         return runCatching {
-            val isId = AppStrings.resolveLangCode() == "id"
             val metrics = computeMetrics(summary, fpsSamples)
             val width = 1080
             val height = 640
@@ -183,7 +209,13 @@ object BenchmarkExporter {
                 textSize = 22f
                 typeface = Typeface.MONOSPACE
             }
-            val durLabel = if (isId) "Durasi" else "Duration"
+            val durLabel = AppStrings.pick(
+                en = "Duration",
+                id = "Durasi",
+                ja = "時間",
+                es = "Duración",
+                pt = "Duração"
+            )
             canvas.drawText(
                 "Min ${summary.minFps} / Max ${summary.maxFps} FPS • $durLabel ${summary.durationSec}s • ${summary.sourceLabel}",
                 60f,

@@ -231,6 +231,22 @@ object AppStrings {
         }
     }
 
+    /** Resolves inline strings across all 5 supported languages (`en`, `id`, `ja`, `es`, `pt`). */
+    fun pick(
+        en: String,
+        id: String,
+        ja: String = en,
+        es: String = en,
+        pt: String = en,
+        langPref: String = try { Prefs.appLanguage } catch (_: Throwable) { "auto" }
+    ): String = when (resolveLangCode(langPref)) {
+        "id" -> id
+        "ja" -> ja
+        "es" -> es
+        "pt" -> pt
+        else -> en
+    }
+
     private val EN = AppLocaleStrings(
         tabMonitor = "Monitor",
         tabGames = "Apps",

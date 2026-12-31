@@ -14,6 +14,7 @@ class FramePulseApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
+        TelemetryHub.initHistoryStore(this)
         if (!isCrashProcess()) {
             installCrashHandler()
         }

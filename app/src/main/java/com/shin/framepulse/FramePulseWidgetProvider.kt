@@ -170,11 +170,12 @@ class FramePulseWidgetProvider : AppWidgetProvider() {
             )
             views.setInt(R.id.widget_btn_hud, "setBackgroundResource", btnHudBgRes)
 
+            val compactStop = AppStrings.pick(en = "Stop", id = "Henti", ja = "停止", es = "Parar", pt = "Parar")
             when (layoutId) {
                 R.layout.widget_framepulse_mini -> {
                     views.setTextViewText(R.id.widget_fps_value, fpsCombined)
                     views.setTextColor(R.id.widget_fps_value, primaryTextColor)
-                    views.setTextViewText(R.id.widget_btn_hud, if (running) "Stop" else "HUD")
+                    views.setTextViewText(R.id.widget_btn_hud, if (running) compactStop else "HUD")
                 }
                 R.layout.widget_framepulse_tall -> {
                     views.setTextViewText(R.id.widget_fps_value, fpsVal)
@@ -183,7 +184,7 @@ class FramePulseWidgetProvider : AppWidgetProvider() {
                     views.setTextColor(R.id.widget_fps_label, mutedTextColor)
                     views.setTextViewText(R.id.widget_temp_value, tempCompact)
                     views.setTextColor(R.id.widget_temp_value, secondaryTextColor)
-                    views.setTextViewText(R.id.widget_btn_hud, if (running) "Stop" else "HUD")
+                    views.setTextViewText(R.id.widget_btn_hud, if (running) compactStop else "HUD")
                 }
                 R.layout.widget_framepulse_bar -> {
                     views.setTextViewText(R.id.widget_fps_value, fpsCombined)

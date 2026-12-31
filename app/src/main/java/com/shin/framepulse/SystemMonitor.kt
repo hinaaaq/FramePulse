@@ -91,6 +91,17 @@ object TelemetryHub {
     @Volatile var lastSessionSamples: List<Int> = emptyList()
         private set
 
+    @Volatile var lastSessionFrameTimesMs: List<Float> = emptyList()
+        private set
+
+    @Volatile private var historyStore: com.shin.framepulse.benchmark.BenchmarkHistoryStore? = null
+
+    fun initHistoryStore(context: Context) {
+        if (historyStore == null) {
+            historyStore = com.shin.framepulse.benchmark.BenchmarkHistoryStore(context.applicationContext)
+        }
+    }
+
     @Volatile var isRecording: Boolean = false
     @Volatile var recordingStartMs: Long = 0L
     @Volatile var lastSummary: BenchmarkSummary? = null
@@ -180,10 +191,19 @@ object TelemetryHub {
             recordingStartMs = 0L
             if (recordedFps.isEmpty() && recordedFrameTimesMs.isEmpty()) return null
 
-            lastSessionSamples = if (recordedFps.isNotEmpty()) {
-                recordedFps.toList()
+            val usePerFrame = recordedFrameTimesMs.size >= 15
+            if (usePerFrame) {
+                lastSessionFrameTimesMs = recordedFrameTimesMs.toList()
+                lastSessionSamples = recordedFrameTimesMs.map {
+                    (1000f / it.coerceAtLeast(1f)).roundToInt().coerceIn(1, 240)
+                }
             } else {
-                recordedFrameTimesMs.map { (1000f / it.coerceAtLeast(1f)).roundToInt().coerceIn(1, 240) }
+                lastSessionFrameTimesMs = emptyList()
+                lastSessionSamples = if (recordedFps.isNotEmpty()) {
+                    recordedFps.toList()
+                } else {
+                    recordedFrameTimesMs.map { (1000f / it.coerceAtLeast(1f)).roundToInt().coerceIn(1, 240) }
+                }
             }
 
             val avg: Float
@@ -191,7 +211,7 @@ object TelemetryHub {
             val minFps: Int
             val maxFps: Int
 
-            if (recordedFrameTimesMs.size >= 15) {
+            if (usePerFrame) {
                 val sortedFt = recordedFrameTimesMs.sorted()
                 val avgFt = sortedFt.average().toFloat().coerceAtLeast(1f)
                 avg = (1000f / avgFt).coerceIn(1f, 240f)
@@ -209,7 +229,8 @@ object TelemetryHub {
                 onePctLow = sorted.take(onePctCount).average().roundToInt()
             }
 
-            val ts = SimpleDateFormat("dd/MM HH:mm", Locale.US).format(Date())
+            val nowWallMs = System.currentTimeMillis()
+            val ts = SimpleDateFormat("dd/MM HH:mm", Locale.US).format(Date(nowWallMs))
             val summary = BenchmarkSummary(
                 timestamp = ts,
                 durationSec = duration,
@@ -222,6 +243,22 @@ object TelemetryHub {
             )
             lastSummary = summary
             saveHistoryItem(summary)
+            runCatching {
+                val label = GameBooster.resolveTargetGamePackage().substringAfterLast('.').ifBlank { "Session" }
+                historyStore?.saveSession(
+                    com.shin.framepulse.benchmark.BenchmarkSessionRecord(
+                        sessionId = "rec_$nowWallMs",
+                        timestampMs = nowWallMs,
+                        gameOrLabel = label,
+                        durationSec = summary.durationSec,
+                        avgFps = summary.avgFps,
+                        low1PercentFps = summary.onePercentLowFps.toFloat(),
+                        peakTempC = summary.peakTempC,
+                        thermalThrottleDetected = summary.peakTempC >= 42f,
+                        verified = summary.sourceLabel == "SF"
+                    )
+                )
+            }
             return summary
         }
     }
@@ -252,7 +289,9 @@ object TelemetryHub {
     fun clearHistory() {
         lastSummary = null
         lastSessionSamples = emptyList()
+        lastSessionFrameTimesMs = emptyList()
         try { Prefs.benchmarkHistoryRaw = "" } catch (_: Throwable) {}
+        runCatching { historyStore?.clearHistory() }
     }
 
     private fun saveHistoryItem(item: BenchmarkSummary) {
@@ -682,12 +721,23 @@ class SystemMonitor(private val context: Context) {
     }
 
     fun dumpSurfaceFlingerDiagnostics(): String {
-        val isId = AppStrings.resolveLangCode() == "id"
         if (!isShizukuReady()) {
-            return if (isId) "Shizuku belum aktif / izin belum diberikan." else "Shizuku is not active or permission not granted."
+            return AppStrings.pick(
+                en = "Shizuku is not active or permission not granted.",
+                id = "Shizuku belum aktif / izin belum diberikan.",
+                ja = "Shizukuが無効か、権限が許可されていません。",
+                es = "Shizuku no está activo o sin permiso.",
+                pt = "Shizuku não está ativo ou sem permissão."
+            )
         }
         if (!ensureShell()) {
-            return if (isId) "Gagal membuka shell Shizuku." else "Failed to open Shizuku shell."
+            return AppStrings.pick(
+                en = "Failed to open Shizuku shell.",
+                id = "Gagal membuka shell Shizuku.",
+                ja = "Shizukuシェルを開けませんでした。",
+                es = "Error al abrir el shell de Shizuku.",
+                pt = "Falha ao abrir o shell do Shizuku."
+            )
         }
         return buildString {
             val fg = detectForegroundPackage() ?: TelemetryHub.activeForegroundPkg

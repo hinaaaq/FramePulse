@@ -24,8 +24,6 @@ object GameBooster {
     @Volatile var lastBoostSummary: String = ""
         private set
 
-    private fun isId(): Boolean = AppStrings.resolveLangCode() == "id"
-
     private fun getAvailableRamMb(context: Context): Int {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val mi = ActivityManager.MemoryInfo()
@@ -60,7 +58,13 @@ object GameBooster {
         val pkg = ShizukuShell.sanitizePackage(targetPkgRaw)
 
         if (!ShizukuShell.isReady()) {
-            val msg = if (isId()) "Aktifkan & izinkan Shizuku dulu untuk Game Turbo" else "Enable & grant Shizuku first for Game Turbo"
+            val msg = AppStrings.pick(
+                en = "Enable & grant Shizuku first for Game Turbo",
+                id = "Aktifkan & izinkan Shizuku dulu untuk Game Turbo",
+                ja = "ゲームターボを使うにはShizukuを有効化・許可してください",
+                es = "Activa y autoriza Shizuku primero para Game Turbo",
+                pt = "Ative e autorize o Shizuku primeiro para o Game Turbo"
+            )
             lastBoostSummary = msg
             return BoostResult(0, false, false, pkg, msg)
         }
@@ -171,23 +175,49 @@ object GameBooster {
     fun optimizeGameArtProfile(pkgRaw: String): String {
         val pkg = ShizukuShell.sanitizePackage(pkgRaw)
         if (!ShizukuShell.isReady()) {
-            return if (isId()) "Shizuku belum aktif atau belum diizinkan." else "Shizuku is not active or permitted."
+            return AppStrings.pick(
+                en = "Shizuku is not active or permitted.",
+                id = "Shizuku belum aktif atau belum diizinkan.",
+                ja = "Shizukuが無効か、許可されていません。",
+                es = "Shizuku no está activo o autorizado.",
+                pt = "O Shizuku não está ativo ou autorizado."
+            )
         }
         if (pkg.isEmpty() || isSystemOrSelfPkg(pkg)) {
-            return if (isId()) {
-                "Belum ada game terdeteksi. Buka game sebentar dengan HUD aktif dulu."
-            } else {
-                "No game detected yet. Launch your game briefly with HUD active first."
-            }
+            return AppStrings.pick(
+                en = "No game detected yet. Launch your game briefly with HUD active first.",
+                id = "Belum ada game terdeteksi. Buka game sebentar dengan HUD aktif dulu.",
+                ja = "ゲームが未検出です。HUDを有効にした状態で一度ゲームを起動してください。",
+                es = "Aún no se detectó juego. Abre el juego brevemente con el HUD activo.",
+                pt = "Nenhum jogo detectado. Abra o jogo brevemente com o HUD ativo."
+            )
         }
         val (ok, out) = ShizukuShell.exec("cmd package compile -m speed-profile -f '$pkg'", timeoutMs = 90_000L)
+        val shortName = pkg.substringAfterLast('.')
         return if (ok && !out.contains("Failure", ignoreCase = true)) {
-            if (isId()) "ART speed-profile OK untuk ${pkg.substringAfterLast('.')}"
-            else "ART speed-profile OK for ${pkg.substringAfterLast('.')}"
+            AppStrings.pick(
+                en = "ART speed-profile OK for $shortName",
+                id = "ART speed-profile OK untuk $shortName",
+                ja = "$shortName の ART speed-profile 完了",
+                es = "ART speed-profile listo para $shortName",
+                pt = "ART speed-profile concluído para $shortName"
+            )
         } else {
-            val fallback = if (isId()) "tidak didukung" else "unsupported"
-            if (isId()) "ART gagal: ${out.ifBlank { fallback }.take(60)}"
-            else "ART failed: ${out.ifBlank { fallback }.take(60)}"
+            val fallback = AppStrings.pick(
+                en = "unsupported",
+                id = "tidak didukung",
+                ja = "非対応",
+                es = "no compatible",
+                pt = "não suportado"
+            )
+            val detail = out.ifBlank { fallback }.take(60)
+            AppStrings.pick(
+                en = "ART failed: $detail",
+                id = "ART gagal: $detail",
+                ja = "ART 失敗: $detail",
+                es = "Error ART: $detail",
+                pt = "Falha no ART: $detail"
+            )
         }
     }
 
@@ -201,32 +231,44 @@ object GameBooster {
 
     fun applyGamePreset(preset: GamePreset): Pair<Boolean, String> {
         if (!ShizukuShell.isReady()) {
-            return false to if (isId()) "Shizuku belum aktif. Jalankan & izinkan Shizuku dulu." else "Shizuku is not active. Start & grant Shizuku first."
+            return false to AppStrings.pick(
+                en = "Shizuku is not active. Start & grant Shizuku first.",
+                id = "Shizuku belum aktif. Jalankan & izinkan Shizuku dulu.",
+                ja = "Shizukuが無効です。先に起動して権限を許可してください。",
+                es = "Shizuku no está activo. Inícialo y autorízalo primero.",
+                pt = "O Shizuku não está ativo. Inicie e autorize primeiro."
+            )
         }
         val (ok, out) = ShizukuShell.exec(GameProfileEngine.buildApplyScript(preset), timeoutMs = 15_000L)
         val parts = out.lines().lastOrNull()?.trim()?.split(':').orEmpty()
         val foundCount = parts.getOrNull(0)?.toIntOrNull() ?: 0
         val okCount = parts.getOrNull(1)?.toIntOrNull() ?: 0
         if (!ok) {
-            return false to if (isId()) {
-                "Gagal menerapkan preset ${preset.name} (cek izin Shizuku)"
-            } else {
-                "Failed to apply ${preset.name} preset (check Shizuku permission)"
-            }
+            return false to AppStrings.pick(
+                en = "Failed to apply ${preset.name} preset (check Shizuku permission)",
+                id = "Gagal menerapkan preset ${preset.name} (cek izin Shizuku)",
+                ja = "${preset.name} プリセットの適用に失敗しました (Shizuku権限を確認)",
+                es = "Error al aplicar preset ${preset.name} (revisa permiso de Shizuku)",
+                pt = "Falha ao aplicar predefinição ${preset.name} (verifique o Shizuku)"
+            )
         }
         if (foundCount <= 0) {
-            return false to if (isId()) {
-                "${preset.name} belum terpasang di perangkat ini (gunakan tab Game untuk game lain)"
-            } else {
-                "${preset.name} is not installed on this device (use the Games tab for other games)"
-            }
+            return false to AppStrings.pick(
+                en = "${preset.name} is not installed on this device (use the Games tab for other games)",
+                id = "${preset.name} belum terpasang di perangkat ini (gunakan tab Game untuk game lain)",
+                ja = "${preset.name} は未インストールです (他のゲームは「ゲーム」タブを使用)",
+                es = "${preset.name} no está instalado en este dispositivo (usa la pestaña Juegos)",
+                pt = "${preset.name} não está instalado neste dispositivo (use a aba Jogos)"
+            )
         }
         if (okCount <= 0) {
-            return false to if (isId()) {
-                "Gagal menerapkan Game Mode untuk ${preset.name} di ROM ini"
-            } else {
-                "Could not apply Game Mode for ${preset.name} on this ROM"
-            }
+            return false to AppStrings.pick(
+                en = "Could not apply Game Mode for ${preset.name} on this ROM",
+                id = "Gagal menerapkan Game Mode untuk ${preset.name} di ROM ini",
+                ja = "このROMでは ${preset.name} のゲームモードを適用できませんでした",
+                es = "No se pudo aplicar Game Mode para ${preset.name} en esta ROM",
+                pt = "Não foi possível aplicar o Game Mode para ${preset.name} nesta ROM"
+            )
         }
         // Only adjust global animation scales after confirming the target game is installed and configured (#06).
         ShizukuPerformanceTweaks.applyFastAnimationScalesPreservingOriginal()
@@ -239,27 +281,46 @@ object GameBooster {
         val isNative = preset.downscale == "disable" || preset.downscale == "1.0"
         val scaleSummary = if (isNative) "Native Res" else "${preset.downscale}x"
         lastBoostSummary = "${preset.name} ($scaleSummary • ${preset.targetFps} FPS)"
-        val msg = if (isId()) {
-            val scaleId = if (isNative) "Resolusi Native" else "Scale ${preset.downscale}x"
-            "Preset ${preset.name} aktif ($scaleId • Target ${preset.targetFps} FPS)"
-        } else {
-            "${preset.name} preset active ($scaleSummary • Target ${preset.targetFps} FPS)"
-        }
+        val msg = AppStrings.pick(
+            en = "${preset.name} preset active ($scaleSummary • Target ${preset.targetFps} FPS)",
+            id = "Preset ${preset.name} aktif (${if (isNative) "Resolusi Native" else "Scale ${preset.downscale}x"} • Target ${preset.targetFps} FPS)",
+            ja = "${preset.name} プリセット有効 (${if (isNative) "ネイティブ解像度" else "${preset.downscale}x"} • 目標 ${preset.targetFps} FPS)",
+            es = "Preset ${preset.name} activo (${if (isNative) "Res. nativa" else "${preset.downscale}x"} • Meta ${preset.targetFps} FPS)",
+            pt = "Predefinição ${preset.name} ativa (${if (isNative) "Res. nativa" else "${preset.downscale}x"} • Meta ${preset.targetFps} FPS)"
+        )
         return true to msg
     }
 
     fun resetGamePreset(preset: GamePreset): Pair<Boolean, String> {
         if (!ShizukuShell.isReady()) {
-            return false to if (isId()) "Shizuku belum aktif." else "Shizuku is not active."
+            return false to AppStrings.pick(
+                en = "Shizuku is not active.",
+                id = "Shizuku belum aktif.",
+                ja = "Shizukuが無効です。",
+                es = "Shizuku no está activo.",
+                pt = "O Shizuku não está ativo."
+            )
         }
         val (ok, _) = ShizukuShell.exec(GameProfileEngine.buildResetScript(preset), timeoutMs = 12_000L)
         if (ok && !Prefs.gamingVisualMode && !Prefs.sessionActive) {
             ShizukuPerformanceTweaks.restoreOriginalVisualSettings(includeBlurs = false)
         }
         return if (ok) {
-            true to if (isId()) "Setelan ${preset.name} dikembalikan ke normal" else "${preset.name} settings restored to default"
+            true to AppStrings.pick(
+                en = "${preset.name} settings restored to default",
+                id = "Setelan ${preset.name} dikembalikan ke normal",
+                ja = "${preset.name} の設定を標準に戻しました",
+                es = "Ajustes de ${preset.name} restaurados por defecto",
+                pt = "Ajustes de ${preset.name} restaurados ao padrão"
+            )
         } else {
-            false to if (isId()) "Gagal mereset preset ${preset.name}" else "Failed to reset ${preset.name} preset"
+            false to AppStrings.pick(
+                en = "Failed to reset ${preset.name} preset",
+                id = "Gagal mereset preset ${preset.name}",
+                ja = "${preset.name} プリセットのリセットに失敗しました",
+                es = "Error al restablecer el preset ${preset.name}",
+                pt = "Falha ao redefinir a predefinição ${preset.name}"
+            )
         }
     }
 }

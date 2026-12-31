@@ -2,10 +2,16 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="framepulse_pro_prefs.xml" />
+        <exclude domain="sharedpref" path="framepulse_benchmark_history.xml" />
+        <exclude domain="sharedpref" path="framepulse_theme_prefs.xml" />
+        <exclude domain="sharedpref" path="framepulse_hud_presets.xml" />
         <exclude domain="file" path="last_crash.log" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="framepulse_pro_prefs.xml" />
+        <exclude domain="sharedpref" path="framepulse_benchmark_history.xml" />
+        <exclude domain="sharedpref" path="framepulse_theme_prefs.xml" />
+        <exclude domain="sharedpref" path="framepulse_hud_presets.xml" />
         <exclude domain="file" path="last_crash.log" />
     </device-transfer>
 </data-extraction-rules>

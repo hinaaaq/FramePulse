@@ -41,12 +41,29 @@ fun FirstLaunchLanguageScreen(
     onSelectLanguage: (String) -> Unit
 ) {
     val theme = LocalAppTheme.current
+    val detectedCode = AppStrings.resolveLangCode("auto")
+    val detectedName = when (detectedCode) {
+        "id" -> "Bahasa Indonesia"
+        "ja" -> "日本語"
+        "es" -> "Español"
+        "pt" -> "Português"
+        else -> "English"
+    }
+    val options = listOf(
+        "auto" to "System Auto ($detectedName)",
+        "en" to "English",
+        "id" to "Bahasa Indonesia",
+        "ja" to "日本語",
+        "es" to "Español",
+        "pt" to "Português"
+    )
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(theme.bgDark)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -62,51 +79,56 @@ fun FirstLaunchLanguageScreen(
             FramePulseLogoMark(accent = theme.accent, modifier = Modifier.size(48.dp))
             Spacer(Modifier.height(14.dp))
             Text(
-                text = "Choose Language for FramePulse",
+                text = "Choose Language / Pilih Bahasa",
                 color = TextPrimary,
-                fontSize = 21.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Select your preferred interface language. You can change this anytime in Settings.",
+                text = "Select your interface language. You can change this anytime in Settings.",
                 color = TextSecondary,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
                 lineHeight = 18.sp
             )
-            Spacer(Modifier.height(22.dp))
-            Button(
-                onClick = { onSelectLanguage("en") },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
-            ) {
-                Text(
-                    text = "English",
-                    color = contrastOn(theme.accent),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = { onSelectLanguage("id") },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, theme.borderSubtle)
-            ) {
-                Text(
-                    text = "Bahasa Indonesia",
-                    color = TextPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
+            Spacer(Modifier.height(18.dp))
+            options.forEachIndexed { index, (code, label) ->
+                if (index > 0) Spacer(Modifier.height(8.dp))
+                if (index == 0) {
+                    Button(
+                        onClick = { onSelectLanguage(code) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
+                    ) {
+                        Text(
+                            text = label,
+                            color = contrastOn(theme.accent),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { onSelectLanguage(code) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 46.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, theme.borderSubtle)
+                    ) {
+                        Text(
+                            text = label,
+                            color = TextPrimary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
     }

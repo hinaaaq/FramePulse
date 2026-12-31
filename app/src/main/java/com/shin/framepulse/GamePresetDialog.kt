@@ -3,9 +3,9 @@ package com.shin.framepulse
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -14,7 +14,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.shin.framepulse.v110.FramePulseV110Bridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -27,7 +26,6 @@ fun GamePresetDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val theme = LocalAppTheme.current
-    val isId = AppStrings.resolveLangCode() == "id"
     var busyId by remember { mutableStateOf<String?>(null) }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -36,26 +34,38 @@ fun GamePresetDialog(
             colors = CardDefaults.cardColors(containerColor = theme.cardBg),
             border = BorderStroke(1.dp, theme.borderSubtle)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp)
+            ) {
                 Text(
-                    if (isId) "Preset Per-Game (Shizuku)" else "Per-Game Presets (Shizuku)",
+                    AppStrings.pick(
+                        en = "Per-Game Presets (Shizuku)",
+                        id = "Preset Per-Game (Shizuku)",
+                        ja = "ゲーム別プリセット (Shizuku)",
+                        es = "Ajustes por Juego (Shizuku)",
+                        pt = "Perfis por Jogo (Shizuku)"
+                    ),
                     color = TextPrimary,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 16.sp
                 )
                 Text(
-                    if (isId) "Menerapkan Android Game Mode, target FPS, dan skala animasi pada resolusi native 1:1."
-                    else "Applies Android Game Mode, target FPS, and animation scale at 1:1 native resolution.",
+                    AppStrings.pick(
+                        en = "Applies Android Game Mode, target FPS, and fast animation scale at 1:1 native resolution.",
+                        id = "Menerapkan Android Game Mode, target FPS, dan skala animasi pada resolusi native 1:1.",
+                        ja = "ネイティブ 1:1 解像度を維持したまま Android ゲームモードと目標 FPS を適用します。",
+                        es = "Aplica Android Game Mode, FPS objetivo y animaciones rápidas a resolución nativa 1:1.",
+                        pt = "Aplica Android Game Mode, FPS alvo e animações rápidas na resolução nativa 1:1."
+                    ),
                     color = TextSecondary,
                     fontSize = 11.sp,
                     lineHeight = 15.sp
                 )
                 Spacer(Modifier.height(10.dp))
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = 360.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(items = GameProfileEngine.presets, key = { it.id }) { preset ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GameProfileEngine.presets.forEach { preset ->
                         Card(
                             shape = RoundedCornerShape(12.dp),
                             colors = CardDefaults.cardColors(containerColor = theme.surfaceElevated),
@@ -76,11 +86,7 @@ fun GamePresetDialog(
                                             busyId = preset.id
                                             scope.launch {
                                                 val (ok, msg) = withContext(Dispatchers.IO) {
-                                                    val res = GameBooster.applyGamePreset(preset)
-                                                    if (res.first) {
-                                                        runCatching { FramePulseV110Bridge(context).selectGameProfile(preset.name) }
-                                                    }
-                                                    res
+                                                    GameBooster.applyGamePreset(preset)
                                                 }
                                                 busyId = null
                                                 if (ok) onApplied()
@@ -94,9 +100,21 @@ fun GamePresetDialog(
                                     ) {
                                         Text(
                                             if (busyId == preset.id) {
-                                                if (isId) "Menerapkan..." else "Applying..."
+                                                AppStrings.pick(
+                                                    en = "Applying...",
+                                                    id = "Menerapkan...",
+                                                    ja = "適用中...",
+                                                    es = "Aplicando...",
+                                                    pt = "Aplicando..."
+                                                )
                                             } else {
-                                                if (isId) "Terapkan" else "Apply"
+                                                AppStrings.pick(
+                                                    en = "Apply",
+                                                    id = "Terapkan",
+                                                    ja = "適用",
+                                                    es = "Aplicar",
+                                                    pt = "Aplicar"
+                                                )
                                             },
                                             color = contrastOn(theme.accent),
                                             fontWeight = FontWeight.Bold,
@@ -123,7 +141,12 @@ fun GamePresetDialog(
                                         shape = RoundedCornerShape(9.dp),
                                         border = BorderStroke(1.dp, theme.borderSubtle)
                                     ) {
-                                        Text("Reset", color = TextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            AppStrings.pick(en = "Reset", id = "Reset", ja = "リセット", es = "Restablecer", pt = "Redefinir"),
+                                            color = TextPrimary,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
                                     }
                                 }
                             }
@@ -135,7 +158,11 @@ fun GamePresetDialog(
                     onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
                 ) {
-                    Text(if (isId) "Tutup" else "Close", color = TextSecondary, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        AppStrings.pick(en = "Close", id = "Tutup", ja = "閉じる", es = "Cerrar", pt = "Fechar"),
+                        color = TextSecondary,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }

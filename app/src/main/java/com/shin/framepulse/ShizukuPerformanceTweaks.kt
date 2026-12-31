@@ -16,8 +16,6 @@ object ShizukuPerformanceTweaks {
         "com.android.chrome"
     )
 
-    private fun isId(): Boolean = AppStrings.resolveLangCode() == "id"
-
     fun isShizukuReady(): Boolean = ShizukuShell.isReady()
 
     fun openShizuku(context: Context): String =
@@ -25,7 +23,13 @@ object ShizukuPerformanceTweaks {
 
     fun applySmartStandbyBucket(excludePkg: String?): String {
         if (!isShizukuReady()) {
-            return if (isId()) "Pastikan Shizuku aktif & diizinkan untuk Smart Standby" else "Ensure Shizuku is active & permitted for Smart Standby"
+            return AppStrings.pick(
+                en = "Ensure Shizuku is active & permitted for Smart Standby",
+                id = "Pastikan Shizuku aktif & diizinkan untuk Smart Standby",
+                ja = "スマート待機を使うにはShizukuを有効化・許可してください",
+                es = "Asegúrate de que Shizuku esté activo y autorizado para Smart Standby",
+                pt = "Verifique se o Shizuku está ativo e autorizado para o Smart Standby"
+            )
         }
         val safeExclude = ShizukuShell.sanitizePackage(excludePkg)
         val targets = heavyBackgroundApps.filter { it != safeExclude }
@@ -40,24 +44,39 @@ object ShizukuPerformanceTweaks {
         val (ok, out) = ShizukuShell.exec(script, timeoutMs = 15_000L)
         val affected = out.lines().lastOrNull()?.trim()?.toIntOrNull() ?: 0
         return when {
-            ok && affected > 0 -> {
-                if (isId()) "Smart Standby aktif ($affected app latar belakang dibatasi)"
-                else "Smart Standby active ($affected background apps restricted)"
-            }
-            ok -> {
-                if (isId()) "Smart Standby selesai (tidak ada app berat yang terpasang)"
-                else "Smart Standby complete (no listed heavy apps installed)"
-            }
-            else -> {
-                if (isId()) "Pastikan Shizuku aktif untuk Smart Standby Bucket"
-                else "Ensure Shizuku is active for Smart Standby Bucket"
-            }
+            ok && affected > 0 -> AppStrings.pick(
+                en = "Smart Standby active ($affected background apps restricted)",
+                id = "Smart Standby aktif ($affected app latar belakang dibatasi)",
+                ja = "スマート待機 有効 (バックグラウンド $affected 件を制限)",
+                es = "Smart Standby activo ($affected apps en segundo plano restringidas)",
+                pt = "Smart Standby ativo ($affected apps em segundo plano restritos)"
+            )
+            ok -> AppStrings.pick(
+                en = "Smart Standby complete (no listed heavy apps installed)",
+                id = "Smart Standby selesai (tidak ada app berat yang terpasang)",
+                ja = "スマート待機 完了 (対象アプリ未検出)",
+                es = "Smart Standby completado (no hay apps pesadas instaladas)",
+                pt = "Smart Standby concluído (nenhum app pesado instalado)"
+            )
+            else -> AppStrings.pick(
+                en = "Ensure Shizuku is active for Smart Standby Bucket",
+                id = "Pastikan Shizuku aktif untuk Smart Standby Bucket",
+                ja = "スマート待機にはShizukuを有効にしてください",
+                es = "Activa Shizuku para Smart Standby Bucket",
+                pt = "Ative o Shizuku para o Smart Standby Bucket"
+            )
         }
     }
 
     fun restoreStandbyBuckets(): String {
         if (!isShizukuReady()) {
-            return if (isId()) "Shizuku belum aktif" else "Shizuku is not active"
+            return AppStrings.pick(
+                en = "Shizuku is not active",
+                id = "Shizuku belum aktif",
+                ja = "Shizukuが無効です",
+                es = "Shizuku no está activo",
+                pt = "O Shizuku não está ativo"
+            )
         }
         val script = buildString {
             append("count=0; ")
@@ -70,10 +89,21 @@ object ShizukuPerformanceTweaks {
         val (ok, out) = ShizukuShell.exec(script, timeoutMs = 15_000L)
         val restored = out.lines().lastOrNull()?.trim()?.toIntOrNull() ?: 0
         return if (ok) {
-            if (isId()) "Standby Bucket dipulihkan ($restored app)"
-            else "Standby Buckets restored ($restored apps)"
+            AppStrings.pick(
+                en = "Standby Buckets restored ($restored apps)",
+                id = "Standby Bucket dipulihkan ($restored app)",
+                ja = "待機バケットを復元しました ($restored 件)",
+                es = "Standby Buckets restaurados ($restored apps)",
+                pt = "Standby Buckets restaurados ($restored apps)"
+            )
         } else {
-            if (isId()) "Gagal memulihkan Standby Bucket (cek Shizuku)" else "Failed to restore Standby Buckets (check Shizuku)"
+            AppStrings.pick(
+                en = "Failed to restore Standby Buckets (check Shizuku)",
+                id = "Gagal memulihkan Standby Bucket (cek Shizuku)",
+                ja = "待機バケットの復元に失敗しました (Shizukuを確認)",
+                es = "Error al restaurar Standby Buckets (revisa Shizuku)",
+                pt = "Falha ao restaurar Standby Buckets (verifique o Shizuku)"
+            )
         }
     }
 
@@ -90,15 +120,39 @@ object ShizukuPerformanceTweaks {
         return if (ok) {
             Prefs.lockedRefreshRateHz = safeHz
             val msg = if (safeHz <= 0) {
-                if (isId()) "Refresh Rate dikembalikan ke Auto" else "Refresh Rate reset to Auto"
+                AppStrings.pick(
+                    en = "Refresh Rate reset to Auto",
+                    id = "Refresh Rate dikembalikan ke Auto",
+                    ja = "リフレッシュレートを自動に戻しました",
+                    es = "Tasa de refresco restablecida a Auto",
+                    pt = "Taxa de atualização redefinida para Auto"
+                )
             } else {
-                if (isId()) "Refresh Rate dikunci ke ${safeHz}Hz" else "Refresh Rate locked to ${safeHz}Hz"
+                AppStrings.pick(
+                    en = "Refresh Rate locked to ${safeHz}Hz",
+                    id = "Refresh Rate dikunci ke ${safeHz}Hz",
+                    ja = "リフレッシュレートを ${safeHz}Hz に固定しました",
+                    es = "Tasa de refresco fijada en ${safeHz}Hz",
+                    pt = "Taxa de atualização fixada em ${safeHz}Hz"
+                )
             }
             true to msg
         } else {
-            val fallback = if (isId()) "Cek izin Shizuku" else "Check Shizuku permission"
-            val msg = if (isId()) "Gagal atur Refresh Rate: ${err.ifBlank { fallback }.take(80)}"
-            else "Failed to set Refresh Rate: ${err.ifBlank { fallback }.take(80)}"
+            val fallback = AppStrings.pick(
+                en = "Check Shizuku permission",
+                id = "Cek izin Shizuku",
+                ja = "Shizuku権限を確認してください",
+                es = "Revisa el permiso de Shizuku",
+                pt = "Verifique a permissão do Shizuku"
+            )
+            val detail = err.ifBlank { fallback }.take(80)
+            val msg = AppStrings.pick(
+                en = "Failed to set Refresh Rate: $detail",
+                id = "Gagal atur Refresh Rate: $detail",
+                ja = "リフレッシュレート設定に失敗: $detail",
+                es = "Error al ajustar tasa de refresco: $detail",
+                pt = "Falha ao definir taxa de atualização: $detail"
+            )
             false to msg
         }
     }
@@ -192,27 +246,60 @@ object ShizukuPerformanceTweaks {
         return if (ok) {
             Prefs.gamingVisualMode = enabled
             if (enabled) {
-                if (isId()) "Gaming Visual Mode AKTIF (Blur OFF, Animasi Cepat)"
-                else "Gaming Visual Mode ON (Blur OFF, Fast Anim)"
+                AppStrings.pick(
+                    en = "Gaming Visual Mode ON (Blur OFF, Fast Anim)",
+                    id = "Gaming Visual Mode AKTIF (Blur OFF, Animasi Cepat)",
+                    ja = "ゲーミング表示モード ON (ぼかしOFF・高速アニメ)",
+                    es = "Modo visual gaming ACTIVO (sin desenfoque, anim. rápida)",
+                    pt = "Modo visual gaming ATIVO (sem desfoque, anim. rápida)"
+                )
             } else {
-                if (isId()) "Gaming Visual Mode NONAKTIF (Setelan Asli Dipulihkan)"
-                else "Gaming Visual Mode OFF (Original Settings Restored)"
+                AppStrings.pick(
+                    en = "Gaming Visual Mode OFF (Original Settings Restored)",
+                    id = "Gaming Visual Mode NONAKTIF (Setelan Asli Dipulihkan)",
+                    ja = "ゲーミング表示モード OFF (元の設定を復元)",
+                    es = "Modo visual gaming INACTIVO (ajustes originales restaurados)",
+                    pt = "Modo visual gaming INATIVO (ajustes originais restaurados)"
+                )
             }
         } else {
-            val fallback = if (isId()) "Cek izin Shizuku" else "Check Shizuku permission"
-            if (isId()) "Gagal ubah Visual Mode: ${err.ifBlank { fallback }.take(80)}"
-            else "Failed to change Visual Mode: ${err.ifBlank { fallback }.take(80)}"
+            val fallback = AppStrings.pick(
+                en = "Check Shizuku permission",
+                id = "Cek izin Shizuku",
+                ja = "Shizuku権限を確認してください",
+                es = "Revisa el permiso de Shizuku",
+                pt = "Verifique a permissão do Shizuku"
+            )
+            val detail = err.ifBlank { fallback }.take(80)
+            AppStrings.pick(
+                en = "Failed to change Visual Mode: $detail",
+                id = "Gagal ubah Visual Mode: $detail",
+                ja = "表示モード変更に失敗: $detail",
+                es = "Error al cambiar modo visual: $detail",
+                pt = "Falha ao alterar modo visual: $detail"
+            )
         }
     }
 
     fun runDeepArtCompileAndTrim(targetPkg: String): String {
         if (!isShizukuReady()) {
-            return if (isId()) "Shizuku belum aktif atau izin belum diberikan" else "Shizuku is not active or permission not granted"
+            return AppStrings.pick(
+                en = "Shizuku is not active or permission not granted",
+                id = "Shizuku belum aktif atau izin belum diberikan",
+                ja = "Shizukuが無効か、権限が許可されていません",
+                es = "Shizuku no está activo o sin permiso",
+                pt = "O Shizuku não está ativo ou sem permissão"
+            )
         }
         val safePkg = ShizukuShell.sanitizePackage(targetPkg)
         if (safePkg.isBlank() || safePkg == "com.shin.framepulse") {
-            return if (isId()) "Buka game dulu sekali agar package terdeteksi"
-            else "Open your game once first so its package is detected"
+            return AppStrings.pick(
+                en = "Open your game once first so its package is detected",
+                id = "Buka game dulu sekali agar package terdeteksi",
+                ja = "パッケージ検出のため一度ゲームを起動してください",
+                es = "Abre tu juego una vez primero para detectar su paquete",
+                pt = "Abra o jogo uma vez primeiro para detectar o pacote"
+            )
         }
         val (okTrim, _) = ShizukuShell.exec("pm trim-caches 512M", timeoutMs = 15_000L)
         val (okArt, err) = ShizukuShell.exec(
@@ -220,13 +307,38 @@ object ShizukuPerformanceTweaks {
             timeoutMs = 90_000L
         )
         return if (okArt && !err.contains("Failure", ignoreCase = true)) {
-            val trimNote = if (okTrim) (if (isId()) " + Cache bersih" else " + Cache trimmed") else ""
-            if (isId()) "Deep ART (speed) selesai untuk $safePkg$trimNote"
-            else "Deep ART (speed) finished for $safePkg$trimNote"
+            val trimNote = if (okTrim) {
+                AppStrings.pick(
+                    en = " + Cache trimmed",
+                    id = " + Cache bersih",
+                    ja = " + キャッシュ整理済",
+                    es = " + Caché limpiada",
+                    pt = " + Cache limpo"
+                )
+            } else ""
+            AppStrings.pick(
+                en = "Deep ART (speed) finished for $safePkg$trimNote",
+                id = "Deep ART (speed) selesai untuk $safePkg$trimNote",
+                ja = "$safePkg の Deep ART (speed) 完了$trimNote",
+                es = "Deep ART (speed) completado para $safePkg$trimNote",
+                pt = "Deep ART (speed) concluído para $safePkg$trimNote"
+            )
         } else {
-            val fallback = if (isId()) "Cek izin Shizuku" else "Check Shizuku permission"
-            if (isId()) "Deep ART gagal: ${err.ifBlank { fallback }.take(80)}"
-            else "Deep ART failed: ${err.ifBlank { fallback }.take(80)}"
+            val fallback = AppStrings.pick(
+                en = "Check Shizuku permission",
+                id = "Cek izin Shizuku",
+                ja = "Shizuku権限を確認してください",
+                es = "Revisa el permiso de Shizuku",
+                pt = "Verifique a permissão do Shizuku"
+            )
+            val detail = err.ifBlank { fallback }.take(80)
+            AppStrings.pick(
+                en = "Deep ART failed: $detail",
+                id = "Deep ART gagal: $detail",
+                ja = "Deep ART 失敗: $detail",
+                es = "Error en Deep ART: $detail",
+                pt = "Falha no Deep ART: $detail"
+            )
         }
     }
 
@@ -290,7 +402,13 @@ object ShizukuPerformanceTweaks {
     /** Restores standby buckets, auto refresh rate, visual effects, Power HAL, network settings, and game scale. */
     fun resetAllTweaks(): String {
         if (!isShizukuReady()) {
-            return if (isId()) "Shizuku belum aktif" else "Shizuku is not active"
+            return AppStrings.pick(
+                en = "Shizuku is not active",
+                id = "Shizuku belum aktif",
+                ja = "Shizukuが無効です",
+                es = "Shizuku no está activo",
+                pt = "O Shizuku não está ativo"
+            )
         }
         NetworkStabilizer.manualOn = false
         Prefs.turboFixedPerf = false
@@ -315,10 +433,12 @@ object ShizukuPerformanceTweaks {
         if (ShizukuShell.exec(resetScript, timeoutMs = 15_000L).first) {
             Prefs.downscaleHealedVersion = CURRENT_DOWNSCALE_HEAL_VERSION
         }
-        return if (isId()) {
-            "Semua tweak dipulihkan (Standby Active, Hz Auto, Visual, Power HAL, Jaringan & Skala Game Normal)"
-        } else {
-            "All tweaks restored (Standby Active, Auto Hz, Original Visuals, Power HAL, Network & Game Scale)"
-        }
+        return AppStrings.pick(
+            en = "All tweaks restored (Standby Active, Auto Hz, Original Visuals, Power HAL, Network & Game Scale)",
+            id = "Semua tweak dipulihkan (Standby Active, Hz Auto, Visual, Power HAL, Jaringan & Skala Game Normal)",
+            ja = "すべての調整を復元しました (待機標準・自動Hz・元の表示設定・Power HAL・通信・ネイティブ解像度)",
+            es = "Todos los ajustes restaurados (Standby activo, Hz Auto, visuales, Power HAL, red y escala)",
+            pt = "Todos os ajustes restaurados (Standby ativo, Hz Auto, visuais, Power HAL, rede e escala)"
+        )
     }
 }

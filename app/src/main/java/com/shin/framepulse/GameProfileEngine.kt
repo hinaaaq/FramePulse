@@ -11,10 +11,19 @@ data class GamePreset(
     val targetFps: Int,
     val gameMode: String,
     val summaryId: String,
-    val summaryEn: String
+    val summaryEn: String,
+    val summaryJa: String = summaryEn,
+    val summaryEs: String = summaryEn,
+    val summaryPt: String = summaryEn
 ) {
     val summary: String
-        get() = if (AppStrings.resolveLangCode() == "id") summaryId else summaryEn
+        get() = AppStrings.pick(
+            en = summaryEn,
+            id = summaryId,
+            ja = summaryJa,
+            es = summaryEs,
+            pt = summaryPt
+        )
 }
 
 object GameProfileEngine {
@@ -27,7 +36,10 @@ object GameProfileEngine {
             targetFps = 90,
             gameMode = "performance",
             summaryId = "Mode Perf • Native Res • Anti-stutter saat peek/smoke",
-            summaryEn = "Perf Mode • Native Res • Anti-stutter on peek/smoke"
+            summaryEn = "Perf Mode • Native Res • Anti-stutter on peek/smoke",
+            summaryJa = "性能モード • ネイティブ解像度 • ピーク/スモーク時のカクつき防止",
+            summaryEs = "Modo Rend. • Res. nativa • Sin tirones en peek/humos",
+            summaryPt = "Modo Desemp. • Res. nativa • Sem engasgos em peek/fumaça"
         ),
         GamePreset(
             id = "mlbb",
@@ -37,7 +49,10 @@ object GameProfileEngine {
             targetFps = 90,
             gameMode = "performance",
             summaryId = "Mode Perf • Native Res • Stabil saat war 5v5",
-            summaryEn = "Perf Mode • Native Res • Stable in 5v5 teamfights"
+            summaryEn = "Perf Mode • Native Res • Stable in 5v5 teamfights",
+            summaryJa = "性能モード • ネイティブ解像度 • 5v5集団戦でも安定",
+            summaryEs = "Modo Rend. • Res. nativa • Estable en peleas 5v5",
+            summaryPt = "Modo Desemp. • Res. nativa • Estável em lutas 5v5"
         ),
         GamePreset(
             id = "ff",
@@ -47,7 +62,10 @@ object GameProfileEngine {
             targetFps = 90,
             gameMode = "performance",
             summaryId = "Mode Perf • Native Res • Tajam jarak jauh & low latency",
-            summaryEn = "Perf Mode • Native Res • Crisp long-range & low latency"
+            summaryEn = "Perf Mode • Native Res • Crisp long-range & low latency",
+            summaryJa = "性能モード • ネイティブ解像度 • 遠距離も鮮明＆低遅延",
+            summaryEs = "Modo Rend. • Res. nativa • Nitidez lejana y baja latencia",
+            summaryPt = "Modo Desemp. • Res. nativa • Nitidez à distância e baixa latência"
         ),
         GamePreset(
             id = "pubg",
@@ -57,7 +75,10 @@ object GameProfileEngine {
             targetFps = 60,
             gameMode = "performance",
             summaryId = "Mode Perf • Native Res • Adem buat match 30 menit",
-            summaryEn = "Perf Mode • Native Res • Cooler for 30-min matches"
+            summaryEn = "Perf Mode • Native Res • Cooler for 30-min matches",
+            summaryJa = "性能モード • ネイティブ解像度 • 30分マッチでも発熱抑制",
+            summaryEs = "Modo Rend. • Res. nativa • Más fresco en partidas de 30 min",
+            summaryPt = "Modo Desemp. • Res. nativa • Mais frio em partidas de 30 min"
         ),
         GamePreset(
             id = "hok",
@@ -67,7 +88,10 @@ object GameProfileEngine {
             targetFps = 90,
             gameMode = "performance",
             summaryId = "Mode Perf • Native Res • 90 FPS smooth teamfight",
-            summaryEn = "Perf Mode • Native Res • Smooth 90 FPS teamfights"
+            summaryEn = "Perf Mode • Native Res • Smooth 90 FPS teamfights",
+            summaryJa = "性能モード • ネイティブ解像度 • 90 FPSで滑らかな集団戦",
+            summaryEs = "Modo Rend. • Res. nativa • Peleas fluidas a 90 FPS",
+            summaryPt = "Modo Desemp. • Res. nativa • Lutas fluidas a 90 FPS"
         ),
         GamePreset(
             id = "genshin",
@@ -77,7 +101,10 @@ object GameProfileEngine {
             targetFps = 60,
             gameMode = "battery",
             summaryId = "Thermal Saver • Native Res • Cegah overheat & throttling",
-            summaryEn = "Thermal Saver • Native Res • Prevent overheat & throttling"
+            summaryEn = "Thermal Saver • Native Res • Prevent overheat & throttling",
+            summaryJa = "省熱モード • ネイティブ解像度 • 発熱とスロットリングを防止",
+            summaryEs = "Ahorro térmico • Res. nativa • Evita sobrecalentamiento",
+            summaryPt = "Economia térmica • Res. nativa • Evita superaquecimento"
         )
     )
 
@@ -86,7 +113,7 @@ object GameProfileEngine {
     fun buildApplyScript(preset: GamePreset): String {
         val modeNum = if (preset.gameMode == "battery") 3 else 2
         val modeName = if (preset.gameMode == "battery") "battery" else "performance"
-        val fps = preset.targetFps.coerceIn(30, 144)
+        val fps = preset.targetFps.coerceIn(30, 240)
 
         return buildString {
             // Only configure installed packages; global animation scales are snapshotted & applied separately (#06).

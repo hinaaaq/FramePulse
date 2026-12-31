@@ -10,7 +10,7 @@ android {
     defaultConfig {
         applicationId = "com.shin.framepulse"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 35
         versionCode = 114
         versionName = "1.4.1"
     }

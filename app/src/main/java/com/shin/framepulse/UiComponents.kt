@@ -46,8 +46,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -147,7 +150,15 @@ fun FramePulseLogoMark(accent: Color, modifier: Modifier = Modifier.size(34.dp))
     val theme = LocalAppTheme.current
     val context = LocalContext.current
     val iconRev = AppIconManager.iconRevision
-    val customBmp = remember(iconRev) { AppIconManager.loadCustomBitmap(context) }
+    var customBmp by remember(iconRev) {
+        mutableStateOf(AppIconManager.peekCachedBitmap())
+    }
+    LaunchedEffect(iconRev) {
+        if (!AppIconManager.isCacheLoaded || customBmp == null) {
+            customBmp = AppIconManager.loadCustomBitmapAsync(context)
+        }
+    }
+    val bmp = customBmp
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
@@ -155,9 +166,9 @@ fun FramePulseLogoMark(accent: Color, modifier: Modifier = Modifier.size(34.dp))
             .border(1.dp, accent.copy(alpha = 0.42f), RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center
     ) {
-        if (customBmp != null && !customBmp.isRecycled) {
+        if (bmp != null && !bmp.isRecycled) {
             Image(
-                bitmap = customBmp.asImageBitmap(),
+                bitmap = bmp.asImageBitmap(),
                 contentDescription = "FramePulse Logo",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -575,7 +586,7 @@ fun ComposeSparkline(
     showLabels: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    val safeMax = maxScaleFps.coerceIn(60, 144)
+    val safeMax = maxScaleFps.coerceIn(30, 240)
     val refFps = if (safeMax <= 65) 30 else 60
 
     Box(modifier = modifier.fillMaxWidth()) {

@@ -203,7 +203,7 @@ object GameLauncher {
         var ok = ShizukuShell.exec("cmd game mode $modeName '$pkg'", 8_000L).first
 
         if (mode == GameLaunchMode.AUTO_BEST && preset != null && modeName == "performance") {
-            val fps = preset.targetFps.coerceIn(30, 144)
+            val fps = preset.targetFps.coerceIn(30, 240)
             ok = ShizukuShell.exec("cmd game set --mode 2 --downscale disable --fps $fps '$pkg'", 8_000L).first || ok
         } else {
             val modeNum = when (modeName) {

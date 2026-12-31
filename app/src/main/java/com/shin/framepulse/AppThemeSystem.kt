@@ -5,10 +5,10 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -56,10 +56,19 @@ data class AppThemeSpec(
     val accent: Color,
     val accentSecondary: Color,
     val iconGlyph: String,
-    val isOwnerOnly: Boolean = false
+    val isOwnerOnly: Boolean = false,
+    val subtitleJa: String = subtitleEn,
+    val subtitleEs: String = subtitleEn,
+    val subtitlePt: String = subtitleEn
 ) {
     val subtitle: String
-        get() = if (AppStrings.resolveLangCode() == "id") subtitleId else subtitleEn
+        get() = AppStrings.pick(
+            en = subtitleEn,
+            id = subtitleId,
+            ja = subtitleJa,
+            es = subtitleEs,
+            pt = subtitlePt
+        )
 
     /** Slightly lifted surface for secondary controls and tracks matching the active theme. */
     val surfaceElevated: Color
@@ -107,6 +116,9 @@ object AppThemeManager {
             name = "Slate Clean",
             subtitleId = "Netral modern untuk harian & game • Gratis",
             subtitleEn = "Modern neutral for daily & gaming • Free",
+            subtitleJa = "普段使いとゲーム向けのモダン配色 • 無料",
+            subtitleEs = "Neutro moderno para uso diario y juegos • Gratis",
+            subtitlePt = "Neutro moderno para uso diário e jogos • Grátis",
             bgDark = Color(0xFF0C0F14),
             cardBg = Color(0xFF141820),
             accent = Color(0xFF60A5FA),
@@ -118,6 +130,9 @@ object AppThemeManager {
             name = "Obsidian Minimal",
             subtitleId = "Hitam monokrom bersih • Gratis",
             subtitleEn = "Clean monochrome dark • Free",
+            subtitleJa = "クリーンなモノクロダーク • 無料",
+            subtitleEs = "Oscuro monocromático limpio • Gratis",
+            subtitlePt = "Escuro monocromático limpo • Grátis",
             bgDark = Color(0xFF0A0A0C),
             cardBg = Color(0xFF16161A),
             accent = Color(0xFFE5E7EB),
@@ -129,6 +144,9 @@ object AppThemeManager {
             name = "Steam Slate",
             subtitleId = "Biru slate ala handheld • Gratis",
             subtitleEn = "Handheld slate blue • Free",
+            subtitleJa = "携帯ゲーム機風スレートブルー • 無料",
+            subtitleEs = "Azul pizarra estilo consola portátil • Gratis",
+            subtitlePt = "Azul ardósia estilo portátil • Grátis",
             bgDark = Color(0xFF0E141B),
             cardBg = Color(0xFF1B2838),
             accent = Color(0xFF66C0F4),
@@ -140,6 +158,9 @@ object AppThemeManager {
             name = "Crimson Esports",
             subtitleId = "Merah-oranye kompetitif • Gratis",
             subtitleEn = "Competitive crimson & ember • Free",
+            subtitleJa = "競技向けクリムゾン＆アンバー • 無料",
+            subtitleEs = "Carmesí competitivo • Gratis",
+            subtitlePt = "Carmesim competitivo • Grátis",
             bgDark = Color(0xFF13090C),
             cardBg = Color(0xFF211116),
             accent = Color(0xFFFB7185),
@@ -151,6 +172,9 @@ object AppThemeManager {
             name = "Midnight Violet",
             subtitleId = "Ungu neon futuristik • Gratis",
             subtitleEn = "Futuristic neon violet • Free",
+            subtitleJa = "近未来ネオンバイオレット • 無料",
+            subtitleEs = "Violeta neón futurista • Gratis",
+            subtitlePt = "Violeta neon futurista • Grátis",
             bgDark = Color(0xFF0D0A19),
             cardBg = Color(0xFF1A1430),
             accent = Color(0xFFC084FC),
@@ -162,6 +186,9 @@ object AppThemeManager {
             name = "Arctic Cyan",
             subtitleId = "Biru es dingin & tajam • Gratis",
             subtitleEn = "Crisp glacial cyan • Free",
+            subtitleJa = "シャープな氷河シアン • 無料",
+            subtitleEs = "Cian glaciar nítido • Gratis",
+            subtitlePt = "Ciano glacial nítido • Grátis",
             bgDark = Color(0xFF07131A),
             cardBg = Color(0xFF0E222E),
             accent = Color(0xFF22D3EE),
@@ -173,6 +200,9 @@ object AppThemeManager {
             name = "Solar Gold",
             subtitleId = "Emas kontras tinggi • Gratis",
             subtitleEn = "High-contrast solar gold • Free",
+            subtitleJa = "高コントラストのソーラーゴールド • 無料",
+            subtitleEs = "Oro solar de alto contraste • Gratis",
+            subtitlePt = "Ouro solar de alto contraste • Grátis",
             bgDark = Color(0xFF120F07),
             cardBg = Color(0xFF211B0D),
             accent = Color(0xFFFACC15),
@@ -184,6 +214,9 @@ object AppThemeManager {
             name = "Sakura Pastel",
             subtitleId = "Tema Khusus Owner • Soft Pink & Baby Blue",
             subtitleEn = "Owner Exclusive • Soft Pink & Baby Blue",
+            subtitleJa = "オーナー専用 • ソフトピンク＆ベビーブルー",
+            subtitleEs = "Exclusivo del propietario • Rosa suave y azul claro",
+            subtitlePt = "Exclusivo do proprietário • Rosa suave e azul claro",
             bgDark = Color(0xFF1B101A),
             cardBg = Color(0xFF281727),
             accent = Color(0xFFFF85C0),
@@ -196,6 +229,9 @@ object AppThemeManager {
             name = "Cotton Candy",
             subtitleId = "Tema Khusus Owner • Lavender & Bubblegum",
             subtitleEn = "Owner Exclusive • Lavender & Bubblegum",
+            subtitleJa = "オーナー専用 • ラベンダー＆バブルガム",
+            subtitleEs = "Exclusivo del propietario • Lavanda y chicle",
+            subtitlePt = "Exclusivo do proprietário • Lavanda e chiclete",
             bgDark = Color(0xFF141124),
             cardBg = Color(0xFF211C38),
             accent = Color(0xFFFF9EE2),
@@ -243,7 +279,6 @@ fun ThemePickerDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val isId = AppStrings.resolveLangCode() == "id"
     var selectedFont by remember { mutableStateOf(AppThemeManager.loadFont(context)) }
     val visibleThemes = remember(isOwner) {
         AppThemeManager.allThemes.filter { !it.isOwnerOnly || isOwner }
@@ -257,6 +292,7 @@ fun ThemePickerDialog(
             Column(
                 modifier = Modifier
                     .border(1.dp, currentTheme.accent.copy(alpha = 0.42f), RoundedCornerShape(20.dp))
+                    .verticalScroll(rememberScrollState())
                     .padding(16.dp)
             ) {
                 Row(
@@ -265,7 +301,13 @@ fun ThemePickerDialog(
                 ) {
                     MiniVectorIcon("palette", currentTheme.accent, Modifier.size(18.dp))
                     Text(
-                        if (isId) "Tampilan & Tipografi App" else "App Theme & Typography",
+                        AppStrings.pick(
+                            en = "App Theme & Typography",
+                            id = "Tampilan & Tipografi App",
+                            ja = "テーマとフォント設定",
+                            es = "Tema y Tipografía",
+                            pt = "Tema e Tipografia"
+                        ),
                         color = TextPrimary,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 16.sp,
@@ -274,8 +316,13 @@ fun ThemePickerDialog(
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    if (isId) "Semua tema warna & gaya huruf terbuka gratis untuk semua pengguna."
-                    else "All color themes & font families are unlocked for free.",
+                    AppStrings.pick(
+                        en = "Switch global color palettes and font families anytime.",
+                        id = "Ubah palet warna global dan gaya huruf kapan saja.",
+                        ja = "カラーパレットとフォントをいつでも切り替えられます。",
+                        es = "Cambia la paleta de colores y la fuente en cualquier momento.",
+                        pt = "Altere a paleta de cores e a fonte a qualquer momento."
+                    ),
                     color = TextSecondary,
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
@@ -284,7 +331,13 @@ fun ThemePickerDialog(
                 Spacer(Modifier.height(12.dp))
 
                 Text(
-                    if (isId) "Gaya Font" else "Font Family",
+                    AppStrings.pick(
+                        en = "Font Family",
+                        id = "Gaya Font",
+                        ja = "フォントスタイル",
+                        es = "Familia de Fuente",
+                        pt = "Família da Fonte"
+                    ),
                     color = currentTheme.accent,
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.sp
@@ -307,7 +360,13 @@ fun ThemePickerDialog(
                                     onFontSelect(font)
                                     Toast.makeText(
                                         context,
-                                        if (isId) "Font ${font.name} diterapkan" else "${font.name} font applied",
+                                        AppStrings.pick(
+                                            en = "${font.name} font applied",
+                                            id = "Font ${font.name} diterapkan",
+                                            ja = "フォント ${font.name} を適用しました",
+                                            es = "Fuente ${font.name} aplicada",
+                                            pt = "Fonte ${font.name} aplicada"
+                                        ),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -328,18 +387,21 @@ fun ThemePickerDialog(
 
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    if (isId) "Tema Warna Global" else "Global Color Themes",
+                    AppStrings.pick(
+                        en = "Global Color Themes",
+                        id = "Tema Warna Global",
+                        ja = "カラーテーマ",
+                        es = "Temas de Color",
+                        pt = "Temas de Cores"
+                    ),
                     color = currentTheme.accent,
                     fontWeight = FontWeight.Bold,
                     fontSize = 11.sp
                 )
                 Spacer(Modifier.height(6.dp))
 
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = 310.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(items = visibleThemes, key = { it.id.name }) { theme ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    visibleThemes.forEach { theme ->
                         val selected = theme.id == currentTheme.id
                         Row(
                             modifier = Modifier
@@ -358,7 +420,13 @@ fun ThemePickerDialog(
                                     onSelect(theme)
                                     Toast.makeText(
                                         context,
-                                        if (isId) "Tema ${theme.name} diterapkan" else "${theme.name} theme applied",
+                                        AppStrings.pick(
+                                            en = "${theme.name} theme applied",
+                                            id = "Tema ${theme.name} diterapkan",
+                                            ja = "テーマ ${theme.name} を適用しました",
+                                            es = "Tema ${theme.name} aplicado",
+                                            pt = "Tema ${theme.name} aplicado"
+                                        ),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -431,7 +499,12 @@ fun ThemePickerDialog(
                                     }
                                 }
                                 if (selected) {
-                                    Text(if (isId) "AKTIF" else "ACTIVE", color = theme.accent, fontWeight = FontWeight.ExtraBold, fontSize = 9.5.sp)
+                                    Text(
+                                        AppStrings.pick(en = "ACTIVE", id = "AKTIF", ja = "有効", es = "ACTIVO", pt = "ATIVO"),
+                                        color = theme.accent,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 9.5.sp
+                                    )
                                 }
                             }
                         }
@@ -444,7 +517,11 @@ fun ThemePickerDialog(
                         .fillMaxWidth()
                         .heightIn(min = 44.dp)
                 ) {
-                    Text(if (isId) "Tutup" else "Close", color = TextSecondary, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        AppStrings.pick(en = "Close", id = "Tutup", ja = "閉じる", es = "Cerrar", pt = "Fechar"),
+                        color = TextSecondary,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }

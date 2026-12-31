@@ -364,7 +364,7 @@ object Prefs {
         val bytes = ByteArray(32)
         java.security.SecureRandom().nextBytes(bytes)
         val generated = bytes.joinToString("") { "%02x".format(it) }
-        sp().edit().putString("lb_client_key_v2", generated).commit()
+        sp().edit().putString("lb_client_key_v2", generated).apply()
         generated
     }
 

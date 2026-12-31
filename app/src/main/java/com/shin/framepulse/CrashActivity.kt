@@ -55,9 +55,14 @@ class CrashActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         Prefs.init(this)
-        val isId = AppStrings.resolveLangCode() == "id"
         val fallback = Prefs.lastCrashLog.ifBlank {
-            if (isId) "Tidak ada detail error." else "No error details available."
+            AppStrings.pick(
+                en = "No error details available.",
+                id = "Tidak ada detail error.",
+                ja = "エラー詳細がありません。",
+                es = "No hay detalles del error.",
+                pt = "Nenhum detalhe de erro disponível."
+            )
         }
         val logText = intent.getStringExtra(EXTRA_LOG)?.takeIf { it.isNotBlank() } ?: fallback
         val appTheme = runCatching {
@@ -75,13 +80,18 @@ class CrashActivity : ComponentActivity() {
                 ) {
                     CrashScreen(
                         logText = logText,
-                        isId = isId,
                         onCopy = {
                             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(ClipData.newPlainText("FramePulse Crash Log", logText))
                             Toast.makeText(
                                 this,
-                                if (isId) "Log crash berhasil disalin" else "Crash log copied to clipboard",
+                                AppStrings.pick(
+                                    en = "Crash log copied to clipboard",
+                                    id = "Log crash berhasil disalin",
+                                    ja = "クラッシュログをコピーしました",
+                                    es = "Registro de error copiado",
+                                    pt = "Log de falha copiado"
+                                ),
                                 Toast.LENGTH_SHORT
                             ).show()
                         },
@@ -102,7 +112,6 @@ class CrashActivity : ComponentActivity() {
 @Composable
 private fun CrashScreen(
     logText: String,
-    isId: Boolean,
     onCopy: () -> Unit,
     onRestart: () -> Unit
 ) {
@@ -123,11 +132,13 @@ private fun CrashScreen(
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = if (isId) {
-                "Aplikasi menangkap error tak terduga. Salin log di bawah ini untuk langsung diperbaiki."
-            } else {
-                "An unexpected error was caught. Copy the log below so it can be diagnosed."
-            },
+            text = AppStrings.pick(
+                en = "An unexpected error was caught. Copy the log below so it can be diagnosed.",
+                id = "Aplikasi menangkap error tak terduga. Salin log di bawah ini untuk langsung diperbaiki.",
+                ja = "予期しないエラーが発生しました。診断のため下のログをコピーしてください。",
+                es = "Se detectó un error inesperado. Copia el registro inferior para diagnosticarlo.",
+                pt = "Um erro inesperado foi detectado. Copie o log abaixo para diagnóstico."
+            ),
             color = TextSecondary,
             fontSize = 12.sp
         )
@@ -164,7 +175,11 @@ private fun CrashScreen(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
             ) {
-                Text(if (isId) "Salin Log" else "Copy Log", color = contrastOn(theme.accent), fontWeight = FontWeight.ExtraBold)
+                Text(
+                    AppStrings.pick(en = "Copy Log", id = "Salin Log", ja = "ログをコピー", es = "Copiar Log", pt = "Copiar Log"),
+                    color = contrastOn(theme.accent),
+                    fontWeight = FontWeight.ExtraBold
+                )
             }
             Button(
                 onClick = onRestart,
@@ -172,7 +187,11 @@ private fun CrashScreen(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = theme.surfaceElevated)
             ) {
-                Text(if (isId) "Buka Ulang" else "Restart App", color = TextPrimary, fontWeight = FontWeight.Bold)
+                Text(
+                    AppStrings.pick(en = "Restart App", id = "Buka Ulang", ja = "再起動", es = "Reiniciar", pt = "Reiniciar"),
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }

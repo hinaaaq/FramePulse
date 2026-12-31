@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="sharedpref" path="framepulse_pro_prefs.xml" />
+    <exclude domain="sharedpref" path="framepulse_benchmark_history.xml" />
+    <exclude domain="sharedpref" path="framepulse_theme_prefs.xml" />
+    <exclude domain="sharedpref" path="framepulse_hud_presets.xml" />
     <exclude domain="file" path="last_crash.log" />
 </full-backup-content>

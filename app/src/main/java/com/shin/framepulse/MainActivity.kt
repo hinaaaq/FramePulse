@@ -127,18 +127,28 @@ class MainActivity : ComponentActivity() {
             Thread { runCatching { ShizukuPerformanceTweaks.healLegacyDownscaleOverrides() } }.start()
         }
         runOnUiThread {
-            val isId = AppStrings.resolveLangCode() == "id"
             if (grantResult == PackageManager.PERMISSION_GRANTED) {
                 Toast.makeText(
                     this,
-                    if (isId) "Shizuku terhubung: True Game FPS & Tweaks siap"
-                    else "Shizuku connected: True Game FPS & Tweaks ready",
+                    AppStrings.pick(
+                        en = "Shizuku connected: True Game FPS & Tweaks ready",
+                        id = "Shizuku terhubung: True Game FPS & Tweaks siap",
+                        ja = "Shizuku接続完了: 実ゲームFPSと調整機能が利用可能",
+                        es = "Shizuku conectado: FPS real de juegos y ajustes listos",
+                        pt = "Shizuku conectado: FPS real de jogos e ajustes prontos"
+                    ),
                     Toast.LENGTH_SHORT
                 ).show()
             } else {
                 Toast.makeText(
                     this,
-                    if (isId) "Izin Shizuku ditolak" else "Shizuku permission denied",
+                    AppStrings.pick(
+                        en = "Shizuku permission denied",
+                        id = "Izin Shizuku ditolak",
+                        ja = "Shizukuの権限が拒否されました",
+                        es = "Permiso de Shizuku denegado",
+                        pt = "Permissão do Shizuku negada"
+                    ),
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -960,14 +970,30 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         }
                                         fixedPerfLive = GameBooster.isFixedPerfActive
                                         val msg = when {
-                                            !enabled -> if (isId) "Fixed Performance Mode nonaktif" else "Fixed Performance Mode OFF"
-                                            ok -> if (isId) "Fixed Performance Mode aktif (Guard ${thermalLimitC.roundToInt()}°C)"
-                                            else "Fixed Performance Mode ON (Guard ${thermalLimitC.roundToInt()}°C)"
+                                            !enabled -> AppStrings.pick(
+                                                en = "Fixed Performance Mode OFF",
+                                                id = "Fixed Performance Mode nonaktif",
+                                                ja = "固定パフォーマンスモード OFF",
+                                                es = "Modo de rendimiento fijo INACTIVO",
+                                                pt = "Modo de desempenho fixo INATIVO"
+                                            )
+                                            ok -> AppStrings.pick(
+                                                en = "Fixed Performance Mode ON (Guard ${thermalLimitC.roundToInt()}°C)",
+                                                id = "Fixed Performance Mode aktif (Guard ${thermalLimitC.roundToInt()}°C)",
+                                                ja = "固定パフォーマンスモード ON (上限 ${thermalLimitC.roundToInt()}°C)",
+                                                es = "Modo de rendimiento fijo ACTIVO (límite ${thermalLimitC.roundToInt()}°C)",
+                                                pt = "Modo de desempenho fixo ATIVO (limite ${thermalLimitC.roundToInt()}°C)"
+                                            )
                                             else -> {
                                                 turboFixedPerf = false
                                                 Prefs.turboFixedPerf = false
-                                                if (isId) "Fixed Perf HAL tidak didukung di perangkat ini"
-                                                else "Fixed Perf HAL unsupported on this device"
+                                                AppStrings.pick(
+                                                    en = "Fixed Perf HAL unsupported on this device",
+                                                    id = "Fixed Perf HAL tidak didukung di perangkat ini",
+                                                    ja = "この端末は固定パフォーマンスHAL非対応です",
+                                                    es = "HAL de rendimiento fijo no compatible en este dispositivo",
+                                                    pt = "HAL de desempenho fixo não suportado neste dispositivo"
+                                                )
                                             }
                                         }
                                         boostStatusText = msg
@@ -1044,22 +1070,10 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                             isRecording = false
                                             benchmarkHistory = TelemetryHub.loadHistory()
                                             if (summary != null) {
-                                                val pkgShort = GameBooster.resolveTargetGamePackage().substringAfterLast('.')
                                                 uiScope.launch {
-                                                    val (_, cmp) = withContext(Dispatchers.IO) {
-                                                        FramePulseV110Bridge(context).recordCompletedSession(
-                                                            sessionId = "rec_${System.currentTimeMillis()}",
-                                                            timestampMs = System.currentTimeMillis(),
-                                                            gameOrLabel = pkgShort,
-                                                            durationSec = summary.durationSec,
-                                                            avgFps = summary.avgFps,
-                                                            low1PercentFps = summary.onePercentLowFps.toFloat(),
-                                                            peakTempC = summary.peakTempC,
-                                                            thermalThrottleDetected = summary.peakTempC >= 42f,
-                                                            verified = summary.sourceLabel == "SF"
-                                                        )
+                                                    latestComparison = withContext(Dispatchers.IO) {
+                                                        runCatching { FramePulseV110Bridge(context).latestComparison() }.getOrNull()
                                                     }
-                                                    latestComparison = cmp
                                                 }
                                             }
                                         } else {
@@ -1101,17 +1115,26 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     }
 
                                     val sessionSamples = TelemetryHub.lastSessionSamples.ifEmpty { fpsHistory }
-                                    val adv = remember(latestRes, sessionSamples.size) {
-                                        BenchmarkExporter.computeMetrics(latestRes, sessionSamples)
+                                    val sessionFrameTimes = TelemetryHub.lastSessionFrameTimesMs
+                                    val adv = remember(latestRes, sessionSamples.size, sessionFrameTimes.size) {
+                                        BenchmarkExporter.computeMetrics(latestRes, sessionSamples, sessionFrameTimes)
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
+                                    val stabilityWord = AppStrings.pick(
+                                        en = "Stability",
+                                        id = "Stabilitas",
+                                        ja = "安定度",
+                                        es = "Estabilidad",
+                                        pt = "Estabilidade",
+                                        langPref = langPref
+                                    )
                                     Text(
                                         text = String.format(
                                             Locale.US,
-                                            if (isId) "Frametime: %.1f ms • Stutter: %dx • Stabilitas: %d%%"
-                                            else "Frametime: %.1f ms • Stutter: %dx • Stability: %d%%",
+                                            "Frametime: %.1f ms • Stutter: %dx • %s: %d%%",
                                             adv.avgFrameTimeMs,
                                             adv.stutterCount,
+                                            stabilityWord,
                                             adv.stabilityPercent
                                         ),
                                         color = TextSecondary,
@@ -1120,7 +1143,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     if (latestComparison != null) {
                                         Spacer(modifier = Modifier.height(3.dp))
                                         Text(
-                                            text = "Δ ${FramePulseSessionInsights.formatComparisonHeadline(latestComparison, isId)}",
+                                            text = "Δ ${FramePulseSessionInsights.formatComparisonHeadline(latestComparison, resolvedLang)}",
                                             color = EmeraldNeon,
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.SemiBold
@@ -1142,7 +1165,13 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                             cm.setPrimaryClip(ClipData.newPlainText("FramePulse Benchmark", summary))
                                             Toast.makeText(
                                                 context,
-                                                if (isId) "Ringkasan benchmark disalin" else "Benchmark summary copied",
+                                                AppStrings.pick(
+                                                    en = "Benchmark summary copied",
+                                                    id = "Ringkasan benchmark disalin",
+                                                    ja = "ベンチマーク概要をコピーしました",
+                                                    es = "Resumen de benchmark copiado",
+                                                    pt = "Resumo do benchmark copiado"
+                                                ),
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         },
@@ -1151,7 +1180,13 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         border = BorderStroke(1.dp, activeAppTheme.borderSubtle)
                                     ) {
                                         Text(
-                                            if (isId) "Salin Ringkasan Benchmark" else "Copy Benchmark Summary",
+                                            AppStrings.pick(
+                                                en = "Copy Benchmark Summary",
+                                                id = "Salin Ringkasan Benchmark",
+                                                ja = "ベンチマーク概要をコピー",
+                                                es = "Copiar resumen de benchmark",
+                                                pt = "Copiar resumo do benchmark"
+                                            ),
                                             color = activeAccent,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold
@@ -1173,9 +1208,21 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                                     }
                                                     isExportingBenchmark = false
                                                     val msg = if (path != null) {
-                                                        if (isId) "CSV tersimpan: $path" else "CSV saved: $path"
+                                                        AppStrings.pick(
+                                                            en = "CSV saved: $path",
+                                                            id = "CSV tersimpan: $path",
+                                                            ja = "CSVを保存しました: $path",
+                                                            es = "CSV guardado: $path",
+                                                            pt = "CSV salvo: $path"
+                                                        )
                                                     } else {
-                                                        if (isId) "Gagal menyimpan CSV" else "Failed to save CSV"
+                                                        AppStrings.pick(
+                                                            en = "Failed to save CSV",
+                                                            id = "Gagal menyimpan CSV",
+                                                            ja = "CSVの保存に失敗しました",
+                                                            es = "Error al guardar CSV",
+                                                            pt = "Falha ao salvar CSV"
+                                                        )
                                                     }
                                                     Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                                 }
@@ -1184,7 +1231,18 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                             shape = RoundedCornerShape(10.dp),
                                             border = BorderStroke(1.dp, activeAppTheme.borderSubtle)
                                         ) {
-                                            Text("Export CSV", color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                AppStrings.pick(
+                                                    en = "Export CSV",
+                                                    id = "Ekspor CSV",
+                                                    ja = "CSV出力",
+                                                    es = "Exportar CSV",
+                                                    pt = "Exportar CSV"
+                                                ),
+                                                color = TextPrimary,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
                                         }
                                         OutlinedButton(
                                             enabled = !isExportingBenchmark,
@@ -1197,9 +1255,21 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                                     }
                                                     isExportingBenchmark = false
                                                     val msg = if (path != null) {
-                                                        if (isId) "Card PNG tersimpan di Galeri" else "PNG Card saved to Gallery"
+                                                        AppStrings.pick(
+                                                            en = "PNG Card saved to Gallery",
+                                                            id = "Card PNG tersimpan di Galeri",
+                                                            ja = "PNGカードをギャラリーに保存しました",
+                                                            es = "Tarjeta PNG guardada en Galería",
+                                                            pt = "Cartão PNG salvo na Galeria"
+                                                        )
                                                     } else {
-                                                        if (isId) "Gagal membuat Card PNG" else "Failed to create PNG Card"
+                                                        AppStrings.pick(
+                                                            en = "Failed to create PNG Card",
+                                                            id = "Gagal membuat Card PNG",
+                                                            ja = "PNGカードの作成に失敗しました",
+                                                            es = "Error al crear tarjeta PNG",
+                                                            pt = "Falha ao criar cartão PNG"
+                                                        )
                                                     }
                                                     Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                                 }
@@ -1209,7 +1279,13 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                             border = BorderStroke(1.dp, activeAppTheme.borderSubtle)
                                         ) {
                                             Text(
-                                                if (isId) "Simpan Card PNG" else "Save PNG Card",
+                                                AppStrings.pick(
+                                                    en = "Save PNG Card",
+                                                    id = "Simpan Card PNG",
+                                                    ja = "PNGカード保存",
+                                                    es = "Guardar tarjeta PNG",
+                                                    pt = "Salvar cartão PNG"
+                                                ),
                                                 color = activeAccent,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold
@@ -1236,9 +1312,6 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                                     TelemetryHub.clearHistory()
                                                     benchmarkHistory = emptyList()
                                                     latestComparison = null
-                                                    uiScope.launch(Dispatchers.IO) {
-                                                        runCatching { FramePulseV110Bridge(context).clearSessionHistory() }
-                                                    }
                                                 }
                                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                                             contentAlignment = Alignment.Center
@@ -1789,8 +1862,25 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 Spacer(Modifier.height(10.dp))
                                 Text(str.graphMaxScale, color = TextSecondary, fontSize = 11.sp)
                                 Spacer(Modifier.height(6.dp))
+                                val deviceHighGraphCap = remember {
+                                    GameLauncher.supportedRefreshRates(context)
+                                        .filter { it in 121..240 }
+                                        .maxOrNull()
+                                }
+                                val graphScaleOptions = buildList<Pair<Int, String>> {
+                                    add(0 to "Auto")
+                                    add(60 to "60")
+                                    add(90 to "90")
+                                    add(120 to "120")
+                                    if (deviceHighGraphCap != null) {
+                                        add(deviceHighGraphCap to "$deviceHighGraphCap")
+                                    }
+                                    if (graphMaxFps > 0 && this.none { it.first == graphMaxFps }) {
+                                        add(graphMaxFps to "$graphMaxFps")
+                                    }
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf(0 to "Auto", 60 to "60", 90 to "90", 120 to "120").forEach { (cap, lbl) ->
+                                    graphScaleOptions.forEach { (cap, lbl) ->
                                         PillChip(
                                             label = lbl,
                                             selected = graphMaxFps == cap,
@@ -1843,8 +1933,13 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                             CyberCard {
                                 SectionTitle(str.screenPosPreset, posBadge, activeAccent)
                                 Text(
-                                    if (isId) "Geser HUD ke titik mana pun di layar. Posisi Portrait & Landscape disimpan terpisah."
-                                    else "Drag the HUD anywhere on screen. Portrait & Landscape positions are saved separately.",
+                                    AppStrings.pick(
+                                        en = "Drag the HUD anywhere on screen. Portrait & Landscape positions are saved separately.",
+                                        id = "Geser HUD ke titik mana pun di layar. Posisi Portrait & Landscape disimpan terpisah.",
+                                        ja = "HUDは画面上のどこへでも移動可能。縦画面と横画面の位置は個別に保存されます。",
+                                        es = "Arrastra el HUD a cualquier punto. Las posiciones vertical y horizontal se guardan por separado.",
+                                        pt = "Arraste o HUD para qualquer lugar. As posições retrato e paisagem são salvas separadamente."
+                                    ),
                                     color = TextSecondary,
                                     fontSize = 11.sp,
                                     lineHeight = 15.sp
@@ -1857,7 +1952,18 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    PillChip(if (isId) "Tengah" else "Center", isPosNear(0.5f, 0.5f), activeAccent, modifier = Modifier.weight(1f)) { applyPreset(0.5f, 0.5f) }
+                                    PillChip(
+                                        AppStrings.pick(
+                                            en = "Center",
+                                            id = "Tengah",
+                                            ja = "中央",
+                                            es = "Centro",
+                                            pt = "Centro"
+                                        ),
+                                        isPosNear(0.5f, 0.5f),
+                                        activeAccent,
+                                        modifier = Modifier.weight(1f)
+                                    ) { applyPreset(0.5f, 0.5f) }
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1874,7 +1980,13 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         pushOverlayUpdate()
                                         Toast.makeText(
                                             context,
-                                            if (isId) "Posisi HUD direset ke default" else "HUD position reset to default",
+                                            AppStrings.pick(
+                                                en = "HUD position reset to default",
+                                                id = "Posisi HUD direset ke default",
+                                                ja = "HUD位置を初期位置に戻しました",
+                                                es = "Posición del HUD restablecida",
+                                                pt = "Posição do HUD redefinida"
+                                            ),
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     },
@@ -1883,7 +1995,7 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     border = BorderStroke(1.dp, activeAppTheme.borderSubtle)
                                 ) {
                                     Text(
-                                        if (isId) "Reset Posisi HUD" else "Reset HUD Position",
+                                        str.resetHudPosBtn,
                                         color = AmberVolt,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold
@@ -1902,7 +2014,12 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 Text(str.sensorQuickPreset, color = TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    PillChip("Esports", isEsportsPreset, activeAccent, modifier = Modifier.weight(1f)) {
+                                    PillChip(
+                                        AppStrings.pick("Esports", "Esports", "eスポーツ", "Esports", "Esports"),
+                                        isEsportsPreset,
+                                        activeAccent,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
                                         sFps = true; sFrameTime = false; sCpu = false; sClock = false
                                         sGpu = false; sRam = false; sTemp = true; sBatt = false; sWatt = false; sNet = false; sPing = true
                                         Prefs.showFps = true; Prefs.showFrameTime = false; Prefs.showCpu = false; Prefs.showClock = false
@@ -1910,7 +2027,12 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         Prefs.showWatt = false; Prefs.showNet = false; Prefs.showPing = true
                                         pushOverlayUpdate()
                                     }
-                                    PillChip("Benchmark", isBenchmarkPreset, activeAccent, modifier = Modifier.weight(1f)) {
+                                    PillChip(
+                                        AppStrings.pick("Benchmark", "Benchmark", "ベンチマーク", "Benchmark", "Benchmark"),
+                                        isBenchmarkPreset,
+                                        activeAccent,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
                                         sFps = true; sFrameTime = true; sCpu = true; sClock = false
                                         sGpu = true; sRam = false; sTemp = true; sBatt = false; sWatt = true; sNet = false; sPing = false
                                         Prefs.showFps = true; Prefs.showFrameTime = true; Prefs.showCpu = true; Prefs.showClock = false
@@ -1918,7 +2040,12 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         Prefs.showWatt = true; Prefs.showNet = false; Prefs.showPing = false
                                         pushOverlayUpdate()
                                     }
-                                    PillChip("Full Telemetry", isFullPreset, activeAccent, modifier = Modifier.weight(1f)) {
+                                    PillChip(
+                                        AppStrings.pick("Full Telemetry", "Telemetri Penuh", "全センサー", "Telemetría total", "Telemetria total"),
+                                        isFullPreset,
+                                        activeAccent,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
                                         sFps = true; sFrameTime = true; sCpu = true; sClock = true
                                         sGpu = true; sRam = true; sTemp = true; sBatt = true; sWatt = true; sNet = true; sPing = true
                                         Prefs.showFps = true; Prefs.showFrameTime = true; Prefs.showCpu = true; Prefs.showClock = true
@@ -1933,19 +2060,49 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                         item {
                             CyberCard {
                                 SectionTitle(str.sensorFramePerf, iconType = "pulse", accent = activeAccent)
-                                SensorToggleRow("FPS (Frame Per Second)", "${telemetry.fps} FPS", when { telemetry.fps >= 50 -> EmeraldNeon; telemetry.fps >= 30 -> AmberVolt; else -> CrimsonAccent }, sFps, activeAccent) {
+                                SensorToggleRow(
+                                    AppStrings.pick("FPS (Frames Per Second)", "FPS (Frame Per Detik)", "FPS (フレーム毎秒)", "FPS (Cuadros por segundo)", "FPS (Quadros por segundo)"),
+                                    "${telemetry.fps} FPS",
+                                    when { telemetry.fps >= 50 -> EmeraldNeon; telemetry.fps >= 30 -> AmberVolt; else -> CrimsonAccent },
+                                    sFps,
+                                    activeAccent
+                                ) {
                                     sFps = it; Prefs.showFps = it; pushOverlayUpdate()
                                 }
-                                SensorToggleRow("Frame Time & 1% Low", String.format(Locale.US, "%.1f ms", telemetry.frameTimeMs), TextPrimary, sFrameTime, activeAccent) {
+                                SensorToggleRow(
+                                    AppStrings.pick("Frame Time & 1% Low", "Frame Time & 1% Low", "フレーム時間 & 1% Low", "Tiempo de cuadro y 1% Low", "Tempo de quadro e 1% Low"),
+                                    String.format(Locale.US, "%.1f ms", telemetry.frameTimeMs),
+                                    TextPrimary,
+                                    sFrameTime,
+                                    activeAccent
+                                ) {
                                     sFrameTime = it; Prefs.showFrameTime = it; pushOverlayUpdate()
                                 }
-                                SensorToggleRow("CPU Total Load", "${telemetry.cpuLoadPercent}% (${telemetry.cpuSource})", TextPrimary, sCpu, activeAccent) {
+                                SensorToggleRow(
+                                    AppStrings.pick("CPU Total Load", "Beban Total CPU", "CPU総負荷", "Carga total de CPU", "Carga total da CPU"),
+                                    "${telemetry.cpuLoadPercent}% (${telemetry.cpuSource})",
+                                    TextPrimary,
+                                    sCpu,
+                                    activeAccent
+                                ) {
                                     sCpu = it; Prefs.showCpu = it; pushOverlayUpdate()
                                 }
-                                SensorToggleRow("CPU Peak Clock", String.format(Locale.US, "%.2f GHz", telemetry.cpuMaxGhz), TextPrimary, sClock, activeAccent) {
+                                SensorToggleRow(
+                                    AppStrings.pick("CPU Peak Clock", "Frekuensi Puncak CPU", "CPU最大クロック", "Frecuencia máxima CPU", "Frequência máxima da CPU"),
+                                    String.format(Locale.US, "%.2f GHz", telemetry.cpuMaxGhz),
+                                    TextPrimary,
+                                    sClock,
+                                    activeAccent
+                                ) {
                                     sClock = it; Prefs.showClock = it; pushOverlayUpdate()
                                 }
-                                SensorToggleRow("GPU Load", telemetry.gpuLoadPercent?.let { "$it%" } ?: "N/A", TextPrimary, sGpu, activeAccent) {
+                                SensorToggleRow(
+                                    AppStrings.pick("GPU Load", "Beban GPU", "GPU負荷", "Carga de GPU", "Carga da GPU"),
+                                    telemetry.gpuLoadPercent?.let { "$it%" } ?: "N/A",
+                                    TextPrimary,
+                                    sGpu,
+                                    activeAccent
+                                ) {
                                     sGpu = it; Prefs.showGpu = it; pushOverlayUpdate()
                                 }
                             }
@@ -1954,23 +2111,53 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                         item {
                             CyberCard {
                                 SectionTitle(str.sensorMemBattNet, iconType = "temp", accent = activeAccent)
-                                SensorToggleRow("RAM Usage", String.format(Locale.US, "%.1f GB", telemetry.ramUsedGb), TextPrimary, sRam, activeAccent) {
+                                SensorToggleRow(
+                                    AppStrings.pick("RAM Usage", "Pemakaian RAM", "RAM使用量", "Uso de RAM", "Uso de RAM"),
+                                    String.format(Locale.US, "%.1f GB", telemetry.ramUsedGb),
+                                    TextPrimary,
+                                    sRam,
+                                    activeAccent
+                                ) {
                                     sRam = it; Prefs.showRam = it; pushOverlayUpdate()
                                 }
-                                SensorToggleRow("Battery Temp", String.format(Locale.US, "%.1f °C", telemetry.batteryTempC), when { telemetry.batteryTempC >= 42f -> CrimsonAccent; telemetry.batteryTempC >= 38f -> AmberVolt; else -> EmeraldNeon }, sTemp, activeAccent) {
+                                SensorToggleRow(
+                                    AppStrings.pick("Battery Temp", "Suhu Baterai", "バッテリー温度", "Temp. de batería", "Temp. da bateria"),
+                                    String.format(Locale.US, "%.1f °C", telemetry.batteryTempC),
+                                    when { telemetry.batteryTempC >= 42f -> CrimsonAccent; telemetry.batteryTempC >= 38f -> AmberVolt; else -> EmeraldNeon },
+                                    sTemp,
+                                    activeAccent
+                                ) {
                                     sTemp = it; Prefs.showTemp = it; pushOverlayUpdate()
                                 }
-                                SensorToggleRow("Battery Level", "${telemetry.batteryPercent}%", TextPrimary, sBatt, activeAccent) {
+                                SensorToggleRow(
+                                    AppStrings.pick("Battery Level", "Level Baterai", "バッテリー残量", "Nivel de batería", "Nível da bateria"),
+                                    "${telemetry.batteryPercent}%",
+                                    TextPrimary,
+                                    sBatt,
+                                    activeAccent
+                                ) {
                                     sBatt = it; Prefs.showBatteryPct = it; pushOverlayUpdate()
                                 }
-                                SensorToggleRow("Power Draw", String.format(Locale.US, "%s%.1f W", if (telemetry.isCharging) "+" else "-", telemetry.powerWatts), if (telemetry.isCharging) EmeraldNeon else TextPrimary, sWatt, activeAccent) {
+                                SensorToggleRow(
+                                    AppStrings.pick("Power Draw", "Konsumsi Daya", "消費電力", "Consumo de energía", "Consumo de energia"),
+                                    String.format(Locale.US, "%s%.1f W", if (telemetry.isCharging) "+" else "-", telemetry.powerWatts),
+                                    if (telemetry.isCharging) EmeraldNeon else TextPrimary,
+                                    sWatt,
+                                    activeAccent
+                                ) {
                                     sWatt = it; Prefs.showWatt = it; pushOverlayUpdate()
                                 }
-                                SensorToggleRow("Network Speed", "↓ ${telemetry.netDownKbps.toInt()} KB/s", TextPrimary, sNet, activeAccent) {
+                                SensorToggleRow(
+                                    AppStrings.pick("Network Speed", "Kecepatan Jaringan", "通信速度", "Velocidad de red", "Velocidade da rede"),
+                                    "↓ ${telemetry.netDownKbps.toInt()} KB/s",
+                                    TextPrimary,
+                                    sNet,
+                                    activeAccent
+                                ) {
                                     sNet = it; Prefs.showNet = it; pushOverlayUpdate()
                                 }
                                 SensorToggleRow(
-                                    "Ping & Jitter (ms)",
+                                    AppStrings.pick("Ping & Jitter (ms)", "Ping & Jitter (ms)", "Ping & ジッター (ms)", "Ping y Jitter (ms)", "Ping e Jitter (ms)"),
                                     if (telemetry.pingMs >= 0) "${telemetry.pingMs} ms ± ${telemetry.jitterMs.coerceAtLeast(0)}" else "-- ms",
                                     when {
                                         telemetry.pingMs < 0 -> TextSecondary
@@ -2213,18 +2400,27 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         autoShowGames = next
                                         Prefs.autoShowHudInGames = next
                                         val msg = when {
-                                            next && !shizukuConnected -> {
-                                                if (isId) "Auto-Show aktif (hubungkan Shizuku agar deteksi game bekerja)"
-                                                else "Auto-Show ON (connect Shizuku so foreground game detection works)"
-                                            }
-                                            next -> {
-                                                if (isId) "Auto-Show aktif: HUD otomatis sembunyi di luar game"
-                                                else "Auto-Show ON: HUD hides outside games"
-                                            }
-                                            else -> {
-                                                if (isId) "Auto-Show nonaktif: HUD selalu tampil"
-                                                else "Auto-Show OFF: HUD always visible"
-                                            }
+                                            next && !shizukuConnected -> AppStrings.pick(
+                                                en = "Auto-Show ON (connect Shizuku so foreground game detection works)",
+                                                id = "Auto-Show aktif (hubungkan Shizuku agar deteksi game bekerja)",
+                                                ja = "自動表示 ON (ゲーム検出のためShizukuを接続してください)",
+                                                es = "Auto-mostrar ACTIVO (conecta Shizuku para detectar juegos)",
+                                                pt = "Auto-exibir ATIVO (conecte o Shizuku para detectar jogos)"
+                                            )
+                                            next -> AppStrings.pick(
+                                                en = "Auto-Show ON: HUD hides outside games",
+                                                id = "Auto-Show aktif: HUD otomatis sembunyi di luar game",
+                                                ja = "自動表示 ON: ゲーム外ではHUDを非表示にします",
+                                                es = "Auto-mostrar ACTIVO: el HUD se oculta fuera de juegos",
+                                                pt = "Auto-exibir ATIVO: o HUD fica oculto fora de jogos"
+                                            )
+                                            else -> AppStrings.pick(
+                                                en = "Auto-Show OFF: HUD always visible",
+                                                id = "Auto-Show nonaktif: HUD selalu tampil",
+                                                ja = "自動表示 OFF: HUDを常に表示します",
+                                                es = "Auto-mostrar INACTIVO: HUD siempre visible",
+                                                pt = "Auto-exibir INATIVO: HUD sempre visível"
+                                            )
                                         }
                                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                     },
@@ -2234,9 +2430,21 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 ) {
                                     Text(
                                         text = if (autoShowGames) {
-                                            if (isId) "Auto-Show HUD Khusus Game: AKTIF" else "Game-Only Auto-Show HUD: ON"
+                                            AppStrings.pick(
+                                                en = "Game-Only Auto-Show HUD: ON",
+                                                id = "Auto-Show HUD Khusus Game: AKTIF",
+                                                ja = "ゲーム中のみHUD自動表示: ON",
+                                                es = "HUD automático solo en juegos: ACTIVO",
+                                                pt = "HUD automático só em jogos: ATIVO"
+                                            )
                                         } else {
-                                            if (isId) "Auto-Show HUD Khusus Game: NONAKTIF" else "Game-Only Auto-Show HUD: OFF"
+                                            AppStrings.pick(
+                                                en = "Game-Only Auto-Show HUD: OFF",
+                                                id = "Auto-Show HUD Khusus Game: NONAKTIF",
+                                                ja = "ゲーム中のみHUD自動表示: OFF",
+                                                es = "HUD automático solo en juegos: INACTIVO",
+                                                pt = "HUD automático só em jogos: INATIVO"
+                                            )
                                         },
                                         color = if (autoShowGames) activeAccent else TextSecondary,
                                         fontSize = 11.sp,
@@ -2270,7 +2478,13 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                             pushOverlayUpdate()
                                             Toast.makeText(
                                                 context,
-                                                if (isId) "Posisi HUD direset ke default" else "HUD position reset to default",
+                                                AppStrings.pick(
+                                                    en = "HUD position reset to default",
+                                                    id = "Posisi HUD direset ke default",
+                                                    ja = "HUD位置を初期位置に戻しました",
+                                                    es = "Posición del HUD restablecida",
+                                                    pt = "Posição do HUD redefinida"
+                                                ),
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         },
@@ -2330,14 +2544,26 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                 accentGlow = null
                             ) {
                                 SectionTitle(
-                                    title = "Shizuku Tweaks (Non-Root)",
+                                    title = AppStrings.pick(
+                                        en = "Shizuku Tweaks (Non-Root)",
+                                        id = "Shizuku Tweaks (Non-Root)",
+                                        ja = "Shizuku 調整 (非Root)",
+                                        es = "Ajustes Shizuku (sin Root)",
+                                        pt = "Ajustes Shizuku (sem Root)"
+                                    ),
                                     badge = if (shizukuConnected) "READY" else "SHIZUKU OFF",
                                     accent = if (shizukuConnected) EmeraldNeon else AmberVolt,
                                     iconType = "bolt"
                                 )
 
                                 ToggleRow(
-                                    label = if (isId) "Thermal Warning HUD (>=42°C)" else "HUD Thermal Warning (>=42°C)",
+                                    label = AppStrings.pick(
+                                        en = "HUD Thermal Warning (>=42°C)",
+                                        id = "Thermal Warning HUD (>=42°C)",
+                                        ja = "HUD 高温警告 (>=42°C)",
+                                        es = "Alerta térmica en HUD (>=42°C)",
+                                        pt = "Alerta térmico no HUD (>=42°C)"
+                                    ),
                                     checked = thermalWarn,
                                     accent = activeAccent
                                 ) { enabled ->
@@ -2346,16 +2572,34 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                     Toast.makeText(
                                         context,
                                         if (enabled) {
-                                            if (isId) "Thermal Warning (>=42°C) AKTIF" else "Thermal Warning (>=42°C) ON"
+                                            AppStrings.pick(
+                                                en = "Thermal Warning (>=42°C) ON",
+                                                id = "Thermal Warning (>=42°C) AKTIF",
+                                                ja = "高温警告 (>=42°C) ON",
+                                                es = "Alerta térmica (>=42°C) ACTIVA",
+                                                pt = "Alerta térmico (>=42°C) ATIVO"
+                                            )
                                         } else {
-                                            if (isId) "Thermal Warning NONAKTIF" else "Thermal Warning OFF"
+                                            AppStrings.pick(
+                                                en = "Thermal Warning OFF",
+                                                id = "Thermal Warning NONAKTIF",
+                                                ja = "高温警告 OFF",
+                                                es = "Alerta térmica INACTIVA",
+                                                pt = "Alerta térmico INATIVO"
+                                            )
                                         },
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
 
                                 ToggleRow(
-                                    label = if (isId) "Gaming Visual (Blur OFF / 0.5x)" else "Gaming Visual (Blur OFF / 0.5x)",
+                                    label = AppStrings.pick(
+                                        en = "Gaming Visual (Blur OFF / 0.5x)",
+                                        id = "Gaming Visual (Blur OFF / 0.5x)",
+                                        ja = "ゲーミング表示 (ぼかしOFF / 0.5x)",
+                                        es = "Visual gaming (sin desenfoque / 0.5x)",
+                                        pt = "Visual gaming (sem desfoque / 0.5x)"
+                                    ),
                                     checked = visualMode,
                                     accent = activeAccent
                                 ) { next ->
@@ -2373,32 +2617,57 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
 
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    if (isId) "Kunci Refresh Rate (via Shizuku)" else "Refresh Rate Lock (via Shizuku)",
+                                    AppStrings.pick(
+                                        en = "Refresh Rate Lock (via Shizuku)",
+                                        id = "Kunci Refresh Rate (via Shizuku)",
+                                        ja = "リフレッシュレート固定 (Shizuku経由)",
+                                        es = "Fijar tasa de refresco (vía Shizuku)",
+                                        pt = "Fixar taxa de atualização (via Shizuku)"
+                                    ),
                                     color = TextSecondary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Spacer(Modifier.height(6.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                ) {
-                                    listOf(0 to "Auto", 60 to "60Hz", 90 to "90Hz").forEach { (hz, lbl) ->
-                                        PillChip(
-                                            label = lbl,
-                                            selected = lockedHz == hz,
-                                            accent = activeAccent,
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            val prompt = ShizukuShell.ensureReadyOrPrompt(context)
-                                            if (prompt != null) {
-                                                Toast.makeText(context, prompt, Toast.LENGTH_SHORT).show()
-                                                return@PillChip
-                                            }
-                                            uiScope.launch {
-                                                val msg = withContext(Dispatchers.IO) { ShizukuPerformanceTweaks.applyRefreshRateLock(hz) }
-                                                lockedHz = Prefs.lockedRefreshRateHz
-                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                val supportedLockRates = remember {
+                                    val detected = GameLauncher.supportedRefreshRates(context)
+                                        .filter { it in 60..240 }
+                                        .distinct()
+                                        .sorted()
+                                    detected.ifEmpty { listOf(60, 90, 120) }
+                                }
+                                val lockHzChoices = buildList {
+                                    add(0 to "Auto")
+                                    val merged = if (lockedHz > 0 && lockedHz !in supportedLockRates) {
+                                        (supportedLockRates + lockedHz).sorted()
+                                    } else {
+                                        supportedLockRates
+                                    }
+                                    merged.forEach { hz -> add(hz to "${hz}Hz") }
+                                }
+                                lockHzChoices.chunked(4).forEachIndexed { rowIdx, rowChoices ->
+                                    if (rowIdx > 0) Spacer(Modifier.height(6.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        rowChoices.forEach { (hz, lbl) ->
+                                            PillChip(
+                                                label = lbl,
+                                                selected = lockedHz == hz,
+                                                accent = activeAccent,
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                val prompt = ShizukuShell.ensureReadyOrPrompt(context)
+                                                if (prompt != null) {
+                                                    Toast.makeText(context, prompt, Toast.LENGTH_SHORT).show()
+                                                    return@PillChip
+                                                }
+                                                uiScope.launch {
+                                                    val msg = withContext(Dispatchers.IO) { ShizukuPerformanceTweaks.applyRefreshRateLock(hz) }
+                                                    lockedHz = Prefs.lockedRefreshRateHz
+                                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                }
                                             }
                                         }
                                     }
@@ -2427,7 +2696,18 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         shape = RoundedCornerShape(11.dp),
                                         border = BorderStroke(1.dp, activeAppTheme.borderSubtle)
                                     ) {
-                                        Text("Smart Standby", color = activeAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            AppStrings.pick(
+                                                en = "Smart Standby",
+                                                id = "Smart Standby",
+                                                ja = "スマート待機",
+                                                es = "Smart Standby",
+                                                pt = "Smart Standby"
+                                            ),
+                                            color = activeAccent,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
                                     OutlinedButton(
                                         enabled = !isCompilingArt,
@@ -2441,8 +2721,13 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                             if (targetPkg.isBlank() || targetPkg == "com.shin.framepulse") {
                                                 Toast.makeText(
                                                     context,
-                                                    if (isId) "Buka game dulu sekali agar package terdeteksi"
-                                                    else "Open your game once first so its package is detected",
+                                                    AppStrings.pick(
+                                                        en = "Open your game once first so its package is detected",
+                                                        id = "Buka game dulu sekali agar package terdeteksi",
+                                                        ja = "パッケージ検出のため一度ゲームを起動してください",
+                                                        es = "Abre tu juego una vez primero para detectar su paquete",
+                                                        pt = "Abra o jogo uma vez primeiro para detectar o pacote"
+                                                    ),
                                                     Toast.LENGTH_SHORT
                                                 ).show()
                                                 return@OutlinedButton
@@ -2450,7 +2735,13 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                             isCompilingArt = true
                                             Toast.makeText(
                                                 context,
-                                                if (isId) "Menjalankan Deep ART Compile..." else "Running Deep ART Compile...",
+                                                AppStrings.pick(
+                                                    en = "Running Deep ART Compile...",
+                                                    id = "Menjalankan Deep ART Compile...",
+                                                    ja = "Deep ART コンパイルを実行中...",
+                                                    es = "Ejecutando compilación Deep ART...",
+                                                    pt = "Executando compilação Deep ART..."
+                                                ),
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                             uiScope.launch {
@@ -2466,7 +2757,11 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         border = BorderStroke(1.dp, activeAppTheme.borderSubtle)
                                     ) {
                                         Text(
-                                            if (isCompilingArt) "Compiling..." else "Deep ART Game",
+                                            if (isCompilingArt) {
+                                                AppStrings.pick("Compiling...", "Mengompilasi...", "コンパイル中...", "Compilando...", "Compilando...")
+                                            } else {
+                                                AppStrings.pick("Deep ART Game", "Deep ART Game", "Deep ART 最適化", "Deep ART Juego", "Deep ART Jogo")
+                                            },
                                             color = activeAccent,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
@@ -2501,7 +2796,13 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         border = BorderStroke(1.dp, activeAppTheme.borderSubtle)
                                     ) {
                                         Text(
-                                            if (isId) "Pulihkan Tweak" else "Reset Tweaks",
+                                            AppStrings.pick(
+                                                en = "Reset Tweaks",
+                                                id = "Pulihkan Tweak",
+                                                ja = "調整をリセット",
+                                                es = "Restaurar ajustes",
+                                                pt = "Restaurar ajustes"
+                                            ),
                                             color = AmberVolt,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
@@ -2517,7 +2818,13 @@ fun FramePulseProApp(onRequestNotif: () -> Unit) {
                                         border = BorderStroke(1.dp, activeAppTheme.borderSubtle)
                                     ) {
                                         Text(
-                                            if (isId) "Buka Shizuku" else "Open Shizuku",
+                                            AppStrings.pick(
+                                                en = "Open Shizuku",
+                                                id = "Buka Shizuku",
+                                                ja = "Shizukuを開く",
+                                                es = "Abrir Shizuku",
+                                                pt = "Abrir Shizuku"
+                                            ),
                                             color = TextPrimary,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold

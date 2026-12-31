@@ -7,6 +7,7 @@ import android.net.Uri
 import rikka.shizuku.Shizuku
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.lang.reflect.Method
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -19,20 +20,20 @@ object ShizukuShell {
 
     private val PACKAGE_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
 
-    private val newProcessMethod by lazy {
-        Shizuku::class.java.getDeclaredMethod(
-            "newProcess",
-            Array<String>::class.java,
-            Array<String>::class.java,
-            String::class.java
-        ).apply { isAccessible = true }
+    private val newProcessMethod: Method? by lazy {
+        runCatching {
+            Shizuku::class.java.getDeclaredMethod(
+                "newProcess",
+                Array<String>::class.java,
+                Array<String>::class.java,
+                String::class.java
+            ).apply { isAccessible = true }
+        }.getOrNull()
     }
 
     private val watchdog = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "FramePulse-ShizukuWatchdog").apply { isDaemon = true }
     }
-
-    private fun isId(): Boolean = AppStrings.resolveLangCode() == "id"
 
     fun sanitizePackage(raw: String?): String {
         val clean = raw?.trim().orEmpty()
@@ -61,14 +62,22 @@ object ShizukuShell {
         }
         val preV11 = runCatching { Shizuku.isPreV11() }.getOrDefault(false)
         if (preV11) {
-            return if (isId()) "Perbarui aplikasi Shizuku ke versi terbaru" else "Please update Shizuku to the latest version"
+            return AppStrings.pick(
+                en = "Please update Shizuku to the latest version",
+                id = "Perbarui aplikasi Shizuku ke versi terbaru",
+                ja = "Shizukuを最新バージョンに更新してください",
+                es = "Actualiza Shizuku a la última versión",
+                pt = "Atualize o Shizuku para a versão mais recente"
+            )
         }
         runCatching { Shizuku.requestPermission(requestCode) }
-        return if (isId()) {
-            "Izin Shizuku diperlukan: ketuk Izinkan pada popup lalu coba lagi"
-        } else {
-            "Shizuku permission needed: tap Allow on the prompt then try again"
-        }
+        return AppStrings.pick(
+            en = "Shizuku permission needed: tap Allow on the prompt then try again",
+            id = "Izin Shizuku diperlukan: ketuk Izinkan pada popup lalu coba lagi",
+            ja = "Shizuku権限が必要です: ポップアップで「許可」をタップしてから再試行してください",
+            es = "Se requiere permiso de Shizuku: toca Permitir y vuelve a intentarlo",
+            pt = "Permissão do Shizuku necessária: toque em Permitir e tente novamente"
+        )
     }
 
     fun openShizukuApp(context: Context, notRunning: Boolean = !isBinderAlive()): String {
@@ -77,35 +86,67 @@ object ShizukuShell {
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { context.startActivity(launchIntent) }
             if (notRunning) {
-                if (isId()) "Shizuku belum aktif: membuka aplikasi Shizuku..." else "Shizuku not active: opening Shizuku app..."
+                AppStrings.pick(
+                    en = "Shizuku not active: opening Shizuku app...",
+                    id = "Shizuku belum aktif: membuka aplikasi Shizuku...",
+                    ja = "Shizukuが無効です: Shizukuアプリを開いています...",
+                    es = "Shizuku inactivo: abriendo la app Shizuku...",
+                    pt = "Shizuku inativo: abrindo o app Shizuku..."
+                )
             } else {
-                if (isId()) "Membuka aplikasi Shizuku..." else "Opening Shizuku app..."
+                AppStrings.pick(
+                    en = "Opening Shizuku app...",
+                    id = "Membuka aplikasi Shizuku...",
+                    ja = "Shizukuアプリを開いています...",
+                    es = "Abriendo la app Shizuku...",
+                    pt = "Abrindo o app Shizuku..."
+                )
             }
         } else {
             val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/")).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             runCatching { context.startActivity(webIntent) }
-            if (isId()) "Shizuku belum terpasang: membuka halaman resmi..." else "Shizuku not installed: opening official page..."
+            AppStrings.pick(
+                en = "Shizuku not installed: opening official page...",
+                id = "Shizuku belum terpasang: membuka halaman resmi...",
+                ja = "Shizuku未インストール: 公式サイトを開いています...",
+                es = "Shizuku no instalado: abriendo página oficial...",
+                pt = "Shizuku não instalado: abrindo página oficial..."
+            )
         }
     }
 
     fun openPersistentShell(): Process? {
         if (!isReady()) return null
+        val method = newProcessMethod ?: return null
         return runCatching {
-            newProcessMethod.invoke(
+            method.invoke(
                 null,
                 arrayOf("sh", "-c", "exec 2>/dev/null; exec sh"),
                 null,
                 null
-            ) as Process
+            ) as? Process
         }.getOrNull()
     }
 
     fun exec(command: String, timeoutMs: Long = 20_000L): Pair<Boolean, String> {
         if (!isReady()) {
-            return false to if (isId()) "Shizuku belum aktif atau izin belum diberikan" else "Shizuku is not active or permission not granted"
+            return false to AppStrings.pick(
+                en = "Shizuku is not active or permission not granted",
+                id = "Shizuku belum aktif atau izin belum diberikan",
+                ja = "Shizukuが無効か、権限が許可されていません",
+                es = "Shizuku no está activo o sin permiso",
+                pt = "O Shizuku não está ativo ou sem permissão"
+            )
         }
+        val method = newProcessMethod ?: return false to AppStrings.pick(
+            en = "Shizuku shell API unavailable on this Shizuku version",
+            id = "API shell Shizuku tidak tersedia di versi Shizuku ini",
+            ja = "このバージョンのShizukuではシェルAPIを利用できません",
+            es = "La API shell de Shizuku no está disponible en esta versión",
+            pt = "A API shell do Shizuku não está disponível nesta versão"
+        )
         val procRef = AtomicReference<Process?>(null)
         val timedOut = AtomicBoolean(false)
         val timer = watchdog.schedule({
@@ -114,12 +155,18 @@ object ShizukuShell {
         }, timeoutMs.coerceAtLeast(1_000L), TimeUnit.MILLISECONDS)
 
         return try {
-            val p = newProcessMethod.invoke(
+            val p = (method.invoke(
                 null,
                 arrayOf("sh", "-c", "{ $command ; } 2>&1"),
                 null,
                 null
-            ) as Process
+            ) as? Process) ?: return false to AppStrings.pick(
+                en = "Failed to start Shizuku shell process",
+                id = "Gagal memulai proses shell Shizuku",
+                ja = "Shizukuシェルプロセスの起動に失敗しました",
+                es = "Error al iniciar el proceso shell de Shizuku",
+                pt = "Falha ao iniciar o processo shell do Shizuku"
+            )
             procRef.set(p)
             if (timedOut.get()) {
                 runCatching { p.destroyForcibly() }
@@ -138,14 +185,26 @@ object ShizukuShell {
             }
             val code = p.waitFor()
             if (timedOut.get()) {
-                false to if (isId()) "Perintah Shizuku melewati batas waktu" else "Shizuku command timed out"
+                false to AppStrings.pick(
+                    en = "Shizuku command timed out",
+                    id = "Perintah Shizuku melewati batas waktu",
+                    ja = "Shizukuコマンドがタイムアウトしました",
+                    es = "El comando de Shizuku agotó el tiempo de espera",
+                    pt = "O comando do Shizuku atingiu o tempo limite"
+                )
             } else {
                 (code == 0) to sb.toString().trim()
             }
         } catch (t: Throwable) {
             val causeMsg = (t.cause?.message ?: t.message).orEmpty().trim()
             false to causeMsg.ifBlank {
-                if (isId()) "Gagal menjalankan perintah Shizuku" else "Failed to run Shizuku command"
+                AppStrings.pick(
+                    en = "Failed to run Shizuku command",
+                    id = "Gagal menjalankan perintah Shizuku",
+                    ja = "Shizukuコマンドの実行に失敗しました",
+                    es = "Error al ejecutar comando de Shizuku",
+                    pt = "Falha ao executar comando do Shizuku"
+                )
             }
         } finally {
             timer.cancel(false)

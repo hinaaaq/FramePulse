@@ -42,7 +42,7 @@
     <Button
         android:id="@+id/widget_btn_hud"
         android:layout_width="match_parent"
-        android:layout_height="26dp"
+        android:layout_height="36dp"
         android:background="@drawable/widget_btn_primary"
         android:includeFontPadding="false"
         android:minWidth="0dp"

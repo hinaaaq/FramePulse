@@ -2,12 +2,9 @@ package com.shin.framepulse
 
 import com.shin.framepulse.benchmark.BenchmarkComparison
 import com.shin.framepulse.benchmark.BenchmarkSessionRecord
-import com.shin.framepulse.hud.HudDensityMode
 import com.shin.framepulse.v110.FramePulseSessionInsights
-import com.shin.framepulse.v110.HudRuntimeConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,7 +31,7 @@ class FramePulseCoreTest {
         assertTrue(GameProfileEngine.presets.isNotEmpty())
         for (preset in GameProfileEngine.presets) {
             assertEquals("disable", preset.downscale)
-            assertTrue(preset.targetFps in 30..144)
+            assertTrue(preset.targetFps in 30..240)
             for (pkg in preset.packages) {
                 assertEquals(pkg, ShizukuShell.sanitizePackage(pkg))
             }
@@ -127,28 +124,31 @@ class FramePulseCoreTest {
     }
 
     @Test
-    fun sessionInsights_andBenchmarkComparison_formatAndClampSafely() {
-        val compactCfg = HudRuntimeConfig(
-            activeGame = "Valorant Mobile",
-            densityMode = HudDensityMode.COMPACT,
-            opacityPercent = 10,
-            show1PercentLow = true,
-            showPeakTemp = false,
-            showRecordButton = true
+    fun benchmarkExporter_computeMetrics_detectsSubSecondFrameTimeSpikes() {
+        val summary = BenchmarkSummary(
+            avgFps = 90.0f,
+            minFps = 35,
+            maxFps = 92,
+            onePercentLowFps = 81,
+            peakTempC = 39.2f,
+            durationSec = 30,
+            timestamp = "12:00:00",
+            sourceLabel = "SF"
         )
-        val compactLines = FramePulseSessionInsights.buildHudLines(
-            config = compactCfg,
-            liveFps = 89.64f,
-            low1PercentFps = 81.22f,
-            tempC = 38.4f,
-            isRecording = true,
-            elapsedSec = 22
-        )
-        assertEquals("89.6 FPS • REC 22s", compactLines.primaryFpsLabel)
-        assertEquals("1%L 81.2", compactLines.secondaryLine)
-        assertNull(compactLines.thermalLine)
-        assertEquals(0.3f, compactLines.alpha, 0.0001f)
+        // Smooth 1-second FPS buckets would report 0 stutters, whereas per-frame SurfaceFlinger deltas expose 2 spikes.
+        val bucketedFps = listOf(90, 89, 90, 88, 90)
+        val perFrameDeltasMs = MutableList(18) { 11.1f }.apply {
+            add(28.5f)
+            add(31.5f)
+        }
+        val metrics = BenchmarkExporter.computeMetrics(summary, bucketedFps, perFrameDeltasMs)
+        assertEquals(2, metrics.stutterCount)
+        assertEquals(12.99f, metrics.avgFrameTimeMs, 0.05f)
+        assertEquals(90, metrics.stabilityPercent)
+    }
 
+    @Test
+    fun sessionInsights_andBenchmarkComparison_localizeAcrossFiveLanguages() {
         val baseline = BenchmarkSessionRecord(
             sessionId = "s1",
             timestampMs = 1_000L,
@@ -174,6 +174,27 @@ class FramePulseCoreTest {
             deltaLow1PercentFps = current.low1PercentFps - baseline.low1PercentFps,
             deltaPeakTempC = current.peakTempC - baseline.peakTempC
         )
+        assertEquals(
+            "1% Low up (+5.0 FPS) • cooler peak (-1.5°C)",
+            FramePulseSessionInsights.formatComparisonHeadline(cmp, "en")
+        )
+        assertEquals(
+            "1% Low naik (+5.0 FPS) • suhu lebih adem (-1.5°C)",
+            FramePulseSessionInsights.formatComparisonHeadline(cmp, "id")
+        )
+        assertEquals(
+            "1% Low 上昇 (+5.0 FPS) • ピーク温度低下 (-1.5°C)",
+            FramePulseSessionInsights.formatComparisonHeadline(cmp, "ja")
+        )
+        assertEquals(
+            "1% Low subió (+5.0 FPS) • pico más frío (-1.5°C)",
+            FramePulseSessionInsights.formatComparisonHeadline(cmp, "es")
+        )
+        assertEquals(
+            "1% Low subiu (+5.0 FPS) • pico mais frio (-1.5°C)",
+            FramePulseSessionInsights.formatComparisonHeadline(cmp, "pt")
+        )
+
         val report = FramePulseSessionInsights.buildShareableSessionReport(current, cmp)
         assertTrue(report.contains("FramePulse Benchmark: Valorant Mobile"))
         assertTrue(report.contains("Avg +5.5 FPS"))

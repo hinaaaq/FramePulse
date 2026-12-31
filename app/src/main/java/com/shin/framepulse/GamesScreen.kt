@@ -122,8 +122,13 @@ private fun GamesTabContent(
         }
     }
 
-    fun toast(id: String, en: String) =
-        Toast.makeText(context, if (isId) id else en, Toast.LENGTH_LONG).show()
+    fun toast(
+        en: String,
+        id: String,
+        ja: String = en,
+        es: String = en,
+        pt: String = en
+    ) = Toast.makeText(context, AppStrings.pick(en = en, id = id, ja = ja, es = es, pt = pt), Toast.LENGTH_LONG).show()
 
     val theme = LocalAppTheme.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -155,8 +160,23 @@ private fun GamesTabContent(
                             val done = withContext(Dispatchers.IO) { GameLauncher.restoreAll() }
                             sessionActive = Prefs.sessionActive
                             onSessionChanged()
-                            if (done) toast("Semua tweak dipulihkan", "All tweaks restored")
-                            else toast("Sebagian belum pulih: aktifkan Shizuku lalu coba lagi", "Some tweaks pending: enable Shizuku and retry")
+                            if (done) {
+                                toast(
+                                    en = "All tweaks restored",
+                                    id = "Semua tweak dipulihkan",
+                                    ja = "すべての調整を復元しました",
+                                    es = "Todos los ajustes restaurados",
+                                    pt = "Todos os ajustes restaurados"
+                                )
+                            } else {
+                                toast(
+                                    en = "Some tweaks pending: enable Shizuku and retry",
+                                    id = "Sebagian belum pulih: aktifkan Shizuku lalu coba lagi",
+                                    ja = "一部の調整が未復元です: Shizukuを有効にして再試行してください",
+                                    es = "Algunos ajustes pendientes: activa Shizuku y reintenta",
+                                    pt = "Alguns ajustes pendentes: ative o Shizuku e tente novamente"
+                                )
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
@@ -234,8 +254,11 @@ private fun GamesTabContent(
                             wifiScanOff = Prefs.wifiScanModified
                             if (!turnOn && !restoreOk) {
                                 toast(
-                                    "Shizuku belum aktif: sebagian aturan jaringan belum bisa dipulihkan",
-                                    "Shizuku inactive: some network tweaks are still pending restore"
+                                    en = "Shizuku inactive: some network tweaks are still pending restore",
+                                    id = "Shizuku belum aktif: sebagian aturan jaringan belum bisa dipulihkan",
+                                    ja = "Shizukuが無効です: 一部の通信設定が未復元です",
+                                    es = "Shizuku inactivo: algunos ajustes de red siguen pendientes",
+                                    pt = "Shizuku inativo: alguns ajustes de rede aguardam restauração"
                                 )
                             }
                             busyNet = false
@@ -284,7 +307,13 @@ private fun GamesTabContent(
                                     val st = withContext(Dispatchers.IO) { NetworkStabilizer.readPrivateDns() }
                                     dnsInfo = st?.let { "${it.mode} ${it.hostname}".trim() }
                                 } else {
-                                    toast("Gagal mengubah Private DNS (cek Shizuku)", "Failed to change Private DNS (check Shizuku)")
+                                    toast(
+                                        en = "Failed to change Private DNS (check Shizuku)",
+                                        id = "Gagal mengubah Private DNS (cek Shizuku)",
+                                        ja = "プライベートDNSの変更に失敗しました (Shizukuを確認)",
+                                        es = "Error al cambiar DNS privado (revisa Shizuku)",
+                                        pt = "Falha ao alterar DNS privado (verifique o Shizuku)"
+                                    )
                                 }
                             }
                         }
@@ -302,9 +331,21 @@ private fun GamesTabContent(
                             if (ok) {
                                 dnsPreset = PrivateDnsPreset.AUTO
                                 dnsInfo = "opportunistic"
-                                toast("Private DNS dikembalikan ke Otomatis", "Private DNS restored to Automatic")
+                                toast(
+                                    en = "Private DNS restored to Automatic",
+                                    id = "Private DNS dikembalikan ke Otomatis",
+                                    ja = "プライベートDNSを自動に戻しました",
+                                    es = "DNS privado restaurado a Automático",
+                                    pt = "DNS privado restaurado para Automático"
+                                )
                             } else {
-                                toast("Gagal memulihkan Private DNS (cek Shizuku)", "Failed to restore Private DNS (check Shizuku)")
+                                toast(
+                                    en = "Failed to restore Private DNS (check Shizuku)",
+                                    id = "Gagal memulihkan Private DNS (cek Shizuku)",
+                                    ja = "プライベートDNSの復元に失敗しました (Shizukuを確認)",
+                                    es = "Error al restaurar DNS privado (revisa Shizuku)",
+                                    pt = "Falha ao restaurar DNS privado (verifique o Shizuku)"
+                                )
                             }
                         }
                     },
@@ -351,7 +392,13 @@ private fun GamesTabContent(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         StatusDotPill(
-                            label = if (isId) "Memindai game terpasang..." else "Scanning installed games...",
+                            label = AppStrings.pick(
+                                en = "Scanning installed games...",
+                                id = "Memindai game terpasang...",
+                                ja = "インストール済みゲームを検出中...",
+                                es = "Buscando juegos instalados...",
+                                pt = "Procurando jogos instalados..."
+                            ),
                             color = accent,
                             pulsing = true
                         )
@@ -360,8 +407,13 @@ private fun GamesTabContent(
             } else if (games.isEmpty()) {
                 CyberCard {
                     Text(
-                        if (isId) "Belum ada game terdeteksi. Tambahkan manual lewat tombol di bawah."
-                        else "No games detected yet. Add one manually using the button below.",
+                        AppStrings.pick(
+                            en = "No games detected yet. Add one manually using the button below.",
+                            id = "Belum ada game terdeteksi. Tambahkan manual lewat tombol di bawah.",
+                            ja = "ゲームが検出されませんでした。下のボタンから手動で追加してください。",
+                            es = "Aún no se detectaron juegos. Añade uno manualmente abajo.",
+                            pt = "Nenhum jogo detectado ainda. Adicione manualmente abaixo."
+                        ),
                         color = TextSecondary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp
@@ -373,7 +425,6 @@ private fun GamesTabContent(
                 key(game.packageName) {
                     GameCard(
                         game = game,
-                        isId = isId,
                         accent = accent,
                         isActiveSession = sessionActive && sessionPkg == game.packageName,
                         launching = launchingPkg == game.packageName,
@@ -391,7 +442,13 @@ private fun GamesTabContent(
                                 launchingPkg = null
                                 val intent = report.launchIntent
                                 if (intent == null) {
-                                    toast("Game tidak bisa dibuka", "This game can't be launched")
+                                    toast(
+                                        en = "This game can't be launched",
+                                        id = "Game tidak bisa dibuka",
+                                        ja = "このゲームを起動できません",
+                                        es = "No se puede iniciar este juego",
+                                        pt = "Não foi possível abrir este jogo"
+                                    )
                                     return@launch
                                 }
                                 sessionActive = Prefs.sessionActive
@@ -400,7 +457,13 @@ private fun GamesTabContent(
                                 if (!started) {
                                     withContext(Dispatchers.IO) { GameLauncher.restoreAll() }
                                     sessionActive = Prefs.sessionActive
-                                    toast("Gagal membuka game", "Failed to open the game")
+                                    toast(
+                                        en = "Failed to open the game",
+                                        id = "Gagal membuka game",
+                                        ja = "ゲームの起動に失敗しました",
+                                        es = "Error al abrir el juego",
+                                        pt = "Falha ao abrir o jogo"
+                                    )
                                 } else {
                                     val parts = buildList {
                                         if (report.shizukuApplied) add("Game Mode")
@@ -409,10 +472,28 @@ private fun GamesTabContent(
                                         if (report.network?.bgGuard == true) add("BG Guard")
                                         if (report.hudStarted) add("HUD")
                                     }
-                                    val summary = parts.joinToString(" • ").ifBlank { if (isId) "tanpa tweak" else "no tweaks" }
-                                    toast("Mainkan: $summary", "Launching: $summary")
+                                    val summary = parts.joinToString(" • ").ifBlank {
+                                        AppStrings.pick(en = "no tweaks", id = "tanpa tweak", ja = "標準起動", es = "sin ajustes", pt = "sem ajustes")
+                                    }
+                                    Toast.makeText(
+                                        context,
+                                        AppStrings.pick(
+                                            en = "Launching: $summary",
+                                            id = "Mainkan: $summary",
+                                            ja = "起動中: $summary",
+                                            es = "Iniciando: $summary",
+                                            pt = "Iniciando: $summary"
+                                        ),
+                                        Toast.LENGTH_LONG
+                                    ).show()
                                     if (!report.hudStarted && !overlayGranted) {
-                                        toast("Izin overlay belum aktif: HUD tidak ditampilkan", "Overlay permission missing: HUD not shown")
+                                        toast(
+                                            en = "Overlay permission missing: HUD not shown",
+                                            id = "Izin overlay belum aktif: HUD tidak ditampilkan",
+                                            ja = "オーバーレイ権限が未許可のためHUDは表示されません",
+                                            es = "Sin permiso de superposición: HUD no mostrado",
+                                            pt = "Sem permissão de sobreposição: HUD não exibido"
+                                        )
                                     }
                                 }
                                 onSessionChanged()
@@ -429,7 +510,13 @@ private fun GamesTabContent(
                 border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
             ) {
                 Text(
-                    if (isId) "+ Tambah Aplikasi / Game" else "+ Add App / Game",
+                    AppStrings.pick(
+                        en = "+ Add App / Game",
+                        id = "+ Tambah Aplikasi / Game",
+                        ja = "+ アプリ / ゲームを追加",
+                        es = "+ Añadir App / Juego",
+                        pt = "+ Adicionar App / Jogo"
+                    ),
                     color = accent,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.5.sp
@@ -440,7 +527,6 @@ private fun GamesTabContent(
 
     if (showAdd) {
         AddGameDialog(
-            isId = isId,
             onAdded = { reloadKey++ },
             onDismiss = { showAdd = false }
         )
@@ -453,7 +539,6 @@ private fun GamesTabContent(
 @Composable
 private fun GameCard(
     game: InstalledGame,
-    isId: Boolean,
     accent: Color,
     isActiveSession: Boolean,
     launching: Boolean,
@@ -517,7 +602,13 @@ private fun GameCard(
                 }
             }
             if (game.isManual) {
-                val removeLabel = if (isId) "Hapus ${game.label}" else "Remove ${game.label}"
+                val removeLabel = AppStrings.pick(
+                    en = "Remove ${game.label}",
+                    id = "Hapus ${game.label}",
+                    ja = "${game.label} を削除",
+                    es = "Quitar ${game.label}",
+                    pt = "Remover ${game.label}"
+                )
                 Box(
                     modifier = Modifier
                         .size(44.dp)
@@ -573,8 +664,11 @@ private fun GameCard(
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(
-                    if (launching) (if (isId) "Menyiapkan..." else "Preparing...")
-                    else (if (isId) "Mainkan" else "Launch"),
+                    if (launching) {
+                        AppStrings.pick(en = "Preparing...", id = "Menyiapkan...", ja = "準備中...", es = "Preparando...", pt = "Preparando...")
+                    } else {
+                        AppStrings.pick(en = "Launch", id = "Mainkan", ja = "起動", es = "Iniciar", pt = "Iniciar")
+                    },
                     color = launchFg,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 13.sp
@@ -586,7 +680,6 @@ private fun GameCard(
 
 @Composable
 private fun AddGameDialog(
-    isId: Boolean,
     onAdded: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -611,31 +704,69 @@ private fun AddGameDialog(
             colors = CardDefaults.cardColors(containerColor = theme.cardBg),
             border = BorderStroke(1.dp, theme.borderSubtle)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 520.dp)
+                    .padding(16.dp)
+            ) {
                 Text(
-                    if (isId) "Tambah Game Manual" else "Add Game Manually",
+                    AppStrings.pick(
+                        en = "Add Game Manually",
+                        id = "Tambah Game Manual",
+                        ja = "ゲームを手動で追加",
+                        es = "Añadir Juego Manualmente",
+                        pt = "Adicionar Jogo Manualmente"
+                    ),
                     color = TextPrimary,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 16.sp
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    if (isId) "Pilih aplikasi yang belum terdeteksi sebagai game."
-                    else "Pick an app that isn't detected as a game.",
+                    AppStrings.pick(
+                        en = "Pick an app that isn't detected as a game.",
+                        id = "Pilih aplikasi yang belum terdeteksi sebagai game.",
+                        ja = "自動検出されないアプリを選択して追加できます。",
+                        es = "Selecciona una aplicación no detectada como juego.",
+                        pt = "Escolha um aplicativo não detectado como jogo."
+                    ),
                     color = TextSecondary,
                     fontSize = 11.5.sp
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it.take(60) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    label = { Text(if (isId) "Cari aplikasi" else "Search apps", fontSize = 11.sp) },
-                    placeholder = { Text(if (isId) "Nama aplikasi atau paket..." else "App or package name...", color = TextMuted, fontSize = 13.sp) },
+                    label = {
+                        Text(
+                            AppStrings.pick(en = "Search apps", id = "Cari aplikasi", ja = "アプリを検索", es = "Buscar apps", pt = "Buscar apps"),
+                            fontSize = 11.sp
+                        )
+                    },
+                    placeholder = {
+                        Text(
+                            AppStrings.pick(
+                                en = "App or package name...",
+                                id = "Nama aplikasi atau paket...",
+                                ja = "アプリ名またはパッケージ名...",
+                                es = "Nombre de app o paquete...",
+                                pt = "Nome do app ou pacote..."
+                            ),
+                            color = TextMuted,
+                            fontSize = 13.sp
+                        )
+                    },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
-                            val clearDesc = if (isId) "Bersihkan pencarian" else "Clear search"
+                            val clearDesc = AppStrings.pick(
+                                en = "Clear search",
+                                id = "Bersihkan pencarian",
+                                ja = "検索をクリア",
+                                es = "Limpiar búsqueda",
+                                pt = "Limpar busca"
+                            )
                             Box(
                                 modifier = Modifier
                                     .size(44.dp)
@@ -661,26 +792,38 @@ private fun AddGameDialog(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 if (loading) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
                         StatusDotPill(
-                            label = if (isId) "Memuat daftar aplikasi..." else "Loading installed apps...",
+                            label = AppStrings.pick(
+                                en = "Loading installed apps...",
+                                id = "Memuat daftar aplikasi...",
+                                ja = "アプリ一覧を読み込み中...",
+                                es = "Cargando aplicaciones...",
+                                pt = "Carregando aplicativos..."
+                            ),
                             color = theme.accent,
                             pulsing = true
                         )
                     }
                 } else if (filtered.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
                         Text(
-                            if (isId) "Aplikasi tidak ditemukan." else "No matching apps found.",
+                            AppStrings.pick(
+                                en = "No matching apps found.",
+                                id = "Aplikasi tidak ditemukan.",
+                                ja = "一致するアプリが見つかりません。",
+                                es = "No se encontraron aplicaciones.",
+                                pt = "Nenhum aplicativo encontrado."
+                            ),
                             color = TextSecondary,
                             fontSize = 12.sp
                         )
                     }
                 } else {
                     LazyColumn(
-                        modifier = Modifier.heightIn(max = 340.dp),
+                        modifier = Modifier.weight(1f, fill = false),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         items(filtered, key = { it.packageName }) { app ->
@@ -715,14 +858,18 @@ private fun AddGameDialog(
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                     shape = RoundedCornerShape(11.dp),
                     border = BorderStroke(1.dp, theme.borderSubtle)
                 ) {
-                    Text(if (isId) "Tutup" else "Close", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text(
+                        AppStrings.pick(en = "Close", id = "Tutup", ja = "閉じる", es = "Cerrar", pt = "Fechar"),
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

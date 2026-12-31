@@ -130,12 +130,13 @@ object UpdateChecker {
             val publishedRaw = json.optString("published_at", "").trim()
             val publishedDate = if (publishedRaw.length >= 10) publishedRaw.substring(0, 10) else ""
 
-            val isId = AppStrings.resolveLangCode() == "id"
-            val fallbackNotes = if (isId) {
-                "Perbaikan performa, stabilitas, dan dukungan perangkat terbaru."
-            } else {
-                "Performance improvements, stability fixes, and latest device support."
-            }
+            val fallbackNotes = AppStrings.pick(
+                en = "Performance improvements, stability fixes, and latest device support.",
+                id = "Perbaikan performa, stabilitas, dan dukungan perangkat terbaru.",
+                ja = "パフォーマンス改善、安定性向上、最新端末への対応。",
+                es = "Mejoras de rendimiento, estabilidad y compatibilidad con dispositivos recientes.",
+                pt = "Melhorias de desempenho, estabilidade e suporte a dispositivos recentes."
+            )
             val rawNotes = json.optString("body", "").trim()
             val cleanedNotes = cleanMarkdown(rawNotes).ifBlank { fallbackNotes }
 
@@ -208,9 +209,8 @@ fun UpdateAvailableBanner(
 ) {
     val context = LocalContext.current
     val theme = LocalAppTheme.current
-    val isId = AppStrings.resolveLangCode() == "id"
     val metaParts = buildList {
-        add("${info.currentVersion} to ${info.latestVersion}")
+        add("${info.currentVersion} -> ${info.latestVersion}")
         if (info.apkSizeLabel.isNotBlank()) add(info.apkSizeLabel)
         if (info.publishedDate.isNotBlank()) add(info.publishedDate)
     }
@@ -226,7 +226,13 @@ fun UpdateAvailableBanner(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = if (isId) "Update Tersedia" else "Update Available",
+                        text = AppStrings.pick(
+                            en = "Update Available",
+                            id = "Update Tersedia",
+                            ja = "アップデートあり",
+                            es = "Actualización Disponible",
+                            pt = "Atualização Disponível"
+                        ),
                         color = TextPrimary,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 18.sp
@@ -261,7 +267,7 @@ fun UpdateAvailableBanner(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 210.dp)
+                        .heightIn(max = 190.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(theme.surfaceElevated)
                         .border(1.dp, theme.borderSubtle, RoundedCornerShape(12.dp))
@@ -269,7 +275,13 @@ fun UpdateAvailableBanner(
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
-                        text = if (isId) "Apa yang baru:" else "What's new:",
+                        text = AppStrings.pick(
+                            en = "What's new:",
+                            id = "Apa yang baru:",
+                            ja = "更新内容:",
+                            es = "Novedades:",
+                            pt = "Novidades:"
+                        ),
                         color = accent,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
@@ -294,7 +306,13 @@ fun UpdateAvailableBanner(
                             Prefs.skippedUpdateVersion = info.latestVersion
                             Toast.makeText(
                                 context,
-                                if (isId) "Notifikasi ${info.latestVersion} dilewati" else "Skipped ${info.latestVersion} update",
+                                AppStrings.pick(
+                                    en = "Skipped ${info.latestVersion} update",
+                                    id = "Notifikasi ${info.latestVersion} dilewati",
+                                    ja = "${info.latestVersion} の通知をスキップしました",
+                                    es = "Omitida la versión ${info.latestVersion}",
+                                    pt = "Versão ${info.latestVersion} ignorada"
+                                ),
                                 Toast.LENGTH_SHORT
                             ).show()
                             onDismiss()
@@ -303,7 +321,13 @@ fun UpdateAvailableBanner(
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Text(
-                        text = if (isId) "Lewati versi ${info.latestVersion} (jangan ingatkan lagi)" else "Skip ${info.latestVersion} (don't remind again)",
+                        text = AppStrings.pick(
+                            en = "Skip ${info.latestVersion} (don't remind again)",
+                            id = "Lewati versi ${info.latestVersion} (jangan ingatkan lagi)",
+                            ja = "${info.latestVersion} をスキップ（再通知しない）",
+                            es = "Omitir ${info.latestVersion} (no recordar)",
+                            pt = "Pular ${info.latestVersion} (não lembrar)"
+                        ),
                         color = TextSecondary,
                         fontSize = 11.sp
                     )
@@ -316,7 +340,7 @@ fun UpdateAvailableBanner(
                 modifier = Modifier.heightIn(min = 44.dp)
             ) {
                 Text(
-                    text = if (isId) "Nanti" else "Later",
+                    text = AppStrings.pick(en = "Later", id = "Nanti", ja = "後で", es = "Después", pt = "Depois"),
                     color = TextSecondary,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -335,7 +359,13 @@ fun UpdateAvailableBanner(
                     }.onFailure {
                         Toast.makeText(
                             context,
-                            if (isId) "Gagal membuka browser" else "Failed to open browser",
+                            AppStrings.pick(
+                                en = "Failed to open browser",
+                                id = "Gagal membuka browser",
+                                ja = "ブラウザを開けませんでした",
+                                es = "No se pudo abrir el navegador",
+                                pt = "Falha ao abrir o navegador"
+                            ),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -346,7 +376,13 @@ fun UpdateAvailableBanner(
                 colors = ButtonDefaults.buttonColors(containerColor = accent)
             ) {
                 Text(
-                    text = "Download APK",
+                    text = AppStrings.pick(
+                        en = "Download APK",
+                        id = "Unduh APK",
+                        ja = "APKをダウンロード",
+                        es = "Descargar APK",
+                        pt = "Baixar APK"
+                    ),
                     color = contrastOn(accent),
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 12.sp

@@ -3,88 +3,79 @@ package com.shin.framepulse.v110
 import com.shin.framepulse.AppStrings
 import com.shin.framepulse.benchmark.BenchmarkComparison
 import com.shin.framepulse.benchmark.BenchmarkSessionRecord
-import com.shin.framepulse.hud.HudDensityMode
 import kotlin.math.roundToInt
-
-data class HudDisplayLines(
-    val primaryFpsLabel: String,
-    val secondaryLine: String?,
-    val thermalLine: String?,
-    val alpha: Float
-)
 
 object FramePulseSessionInsights {
 
-    fun buildHudLines(
-        config: HudRuntimeConfig,
-        liveFps: Float,
-        low1PercentFps: Float,
-        tempC: Float,
-        isRecording: Boolean,
-        elapsedSec: Int
-    ): HudDisplayLines {
-        val fpsText = "${fmt1(liveFps)} FPS"
-        val recBadge = if (isRecording) " • REC ${elapsedSec}s" else ""
-        val primary = "$fpsText$recBadge"
-
-        val secondary = when (config.densityMode) {
-            HudDensityMode.COMPACT -> {
-                if (config.show1PercentLow) "1%L ${fmt1(low1PercentFps)}" else null
-            }
-            HudDensityMode.DETAILED -> {
-                val parts = mutableListOf<String>()
-                if (config.show1PercentLow) parts.add("1% Low: ${fmt1(low1PercentFps)} FPS")
-                parts.add("Game: ${config.activeGame}")
-                parts.joinToString(" • ")
-            }
-        }
-
-        val thermal = if (config.showPeakTemp || config.densityMode == HudDensityMode.DETAILED) {
-            "Temp: ${fmt1(tempC)}°C"
-        } else {
-            null
-        }
-
-        val alpha = (config.normalizedOpacityPercent() / 100f).coerceIn(0.3f, 1.0f)
-        return HudDisplayLines(
-            primaryFpsLabel = primary,
-            secondaryLine = secondary,
-            thermalLine = thermal,
-            alpha = alpha
-        )
-    }
-
-    fun formatComparisonHeadline(comparison: BenchmarkComparison?, isId: Boolean = AppStrings.resolveLangCode() == "id"): String {
+    fun formatComparisonHeadline(
+        comparison: BenchmarkComparison?,
+        langCode: String = AppStrings.resolveLangCode()
+    ): String {
         if (comparison == null) {
-            return if (isId) "Belum ada sesi pembanding untuk selisih metrik."
-            else "Record at least 2 sessions to compare Δ FPS & thermal shifts."
+            return when (langCode) {
+                "id" -> "Belum ada sesi pembanding untuk selisih metrik."
+                "ja" -> "比較用の記録がまだありません（2回以上記録してください）。"
+                "es" -> "Graba al menos 2 sesiones para comparar Δ FPS y temperatura."
+                "pt" -> "Grave pelo menos 2 sessões para comparar Δ FPS e temperatura."
+                else -> "Record at least 2 sessions to compare Δ FPS & thermal shifts."
+            }
         }
         val lowDelta = comparison.deltaLow1PercentFps
         val tempDelta = comparison.deltaPeakTempC
-        val lowNote = if (isId) {
-            when {
+        val signLow = if (lowDelta >= 0f) "+" else ""
+        val signTemp = if (tempDelta >= 0f) "+" else ""
+        val lowNote = when (langCode) {
+            "id" -> when {
                 lowDelta >= 2.0f -> "1% Low naik (+${fmt1(lowDelta)} FPS)"
                 lowDelta <= -2.0f -> "1% Low turun (${fmt1(lowDelta)} FPS)"
-                else -> "1% Low stabil (${if (lowDelta >= 0f) "+" else ""}${fmt1(lowDelta)} FPS)"
+                else -> "1% Low stabil ($signLow${fmt1(lowDelta)} FPS)"
             }
-        } else {
-            when {
+            "ja" -> when {
+                lowDelta >= 2.0f -> "1% Low 上昇 (+${fmt1(lowDelta)} FPS)"
+                lowDelta <= -2.0f -> "1% Low 低下 (${fmt1(lowDelta)} FPS)"
+                else -> "1% Low 安定 ($signLow${fmt1(lowDelta)} FPS)"
+            }
+            "es" -> when {
+                lowDelta >= 2.0f -> "1% Low subió (+${fmt1(lowDelta)} FPS)"
+                lowDelta <= -2.0f -> "1% Low bajó (${fmt1(lowDelta)} FPS)"
+                else -> "1% Low estable ($signLow${fmt1(lowDelta)} FPS)"
+            }
+            "pt" -> when {
+                lowDelta >= 2.0f -> "1% Low subiu (+${fmt1(lowDelta)} FPS)"
+                lowDelta <= -2.0f -> "1% Low caiu (${fmt1(lowDelta)} FPS)"
+                else -> "1% Low estável ($signLow${fmt1(lowDelta)} FPS)"
+            }
+            else -> when {
                 lowDelta >= 2.0f -> "1% Low up (+${fmt1(lowDelta)} FPS)"
                 lowDelta <= -2.0f -> "1% Low down (${fmt1(lowDelta)} FPS)"
-                else -> "1% Low steady (${if (lowDelta >= 0f) "+" else ""}${fmt1(lowDelta)} FPS)"
+                else -> "1% Low steady ($signLow${fmt1(lowDelta)} FPS)"
             }
         }
-        val tempNote = if (isId) {
-            when {
+        val tempNote = when (langCode) {
+            "id" -> when {
                 tempDelta <= -1.5f -> "suhu lebih adem (${fmt1(tempDelta)}°C)"
                 tempDelta >= 1.5f -> "suhu puncak naik (+${fmt1(tempDelta)}°C)"
-                else -> "suhu stabil (${if (tempDelta >= 0f) "+" else ""}${fmt1(tempDelta)}°C)"
+                else -> "suhu stabil ($signTemp${fmt1(tempDelta)}°C)"
             }
-        } else {
-            when {
+            "ja" -> when {
+                tempDelta <= -1.5f -> "ピーク温度低下 (${fmt1(tempDelta)}°C)"
+                tempDelta >= 1.5f -> "ピーク温度上昇 (+${fmt1(tempDelta)}°C)"
+                else -> "温度安定 ($signTemp${fmt1(tempDelta)}°C)"
+            }
+            "es" -> when {
+                tempDelta <= -1.5f -> "pico más frío (${fmt1(tempDelta)}°C)"
+                tempDelta >= 1.5f -> "pico más cálido (+${fmt1(tempDelta)}°C)"
+                else -> "temp estable ($signTemp${fmt1(tempDelta)}°C)"
+            }
+            "pt" -> when {
+                tempDelta <= -1.5f -> "pico mais frio (${fmt1(tempDelta)}°C)"
+                tempDelta >= 1.5f -> "pico mais quente (+${fmt1(tempDelta)}°C)"
+                else -> "temp estável ($signTemp${fmt1(tempDelta)}°C)"
+            }
+            else -> when {
                 tempDelta <= -1.5f -> "cooler peak (${fmt1(tempDelta)}°C)"
                 tempDelta >= 1.5f -> "warmer peak (+${fmt1(tempDelta)}°C)"
-                else -> "steady temp (${if (tempDelta >= 0f) "+" else ""}${fmt1(tempDelta)}°C)"
+                else -> "steady temp ($signTemp${fmt1(tempDelta)}°C)"
             }
         }
         return "$lowNote • $tempNote"
@@ -96,13 +87,11 @@ object FramePulseSessionInsights {
     ): String = buildString {
         appendLine("FramePulse Benchmark: ${record.gameOrLabel}")
         appendLine("Avg FPS: ${fmt1(record.avgFps)} | 1% Low: ${fmt1(record.low1PercentFps)} | Peak: ${fmt1(record.peakTempC)}°C (${record.durationSec}s)")
-        appendLine("Thermal Throttle: ${if (record.thermalThrottleDetected) "Detected" else "None"} | Verified: ${if (record.verified) "Yes" else "Unverified"}")
+        appendLine("Thermal Throttle: ${if (record.thermalThrottleDetected) "Detected" else "None"} | Source: ${if (record.verified) "SF" else "STD"}")
         if (comparison != null) {
             appendLine("Delta: ${comparison.summaryText()}")
         }
     }.trim()
-
-    private fun HudRuntimeConfig.normalizedOpacityPercent(): Int = opacityPercent.coerceIn(30, 100)
 
     private fun fmt1(value: Float): String {
         if (!value.isFinite()) return "0.0"

@@ -39,8 +39,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
-import com.shin.framepulse.hud.HudDensityMode
-import com.shin.framepulse.v110.FramePulseV110Bridge
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -313,10 +311,6 @@ class OverlayService : Service() {
     private fun refreshVisualStateInProcess() {
         lastRenderedHash = 0
         applyVisualConfig()
-        val v110Density = if (Prefs.layoutMode == Prefs.LAYOUT_MINI) HudDensityMode.COMPACT else HudDensityMode.DETAILED
-        runOnWorker {
-            runCatching { FramePulseV110Bridge(this).updateHudDensity(v110Density) }
-        }
         lastTelemetry?.let { renderTelemetry(it) }
     }
 
@@ -451,25 +445,7 @@ class OverlayService : Service() {
             col = COL_DOT_STD
         ) {
             if (TelemetryHub.isRecording) {
-                val summary = TelemetryHub.stopRecording()
-                if (summary != null) {
-                    val gamePkg = GameBooster.resolveTargetGamePackage().substringAfterLast('.')
-                    runOnWorker {
-                        runCatching {
-                            FramePulseV110Bridge(this).recordCompletedSession(
-                                sessionId = "rec_${System.currentTimeMillis()}",
-                                timestampMs = System.currentTimeMillis(),
-                                gameOrLabel = gamePkg,
-                                durationSec = summary.durationSec,
-                                avgFps = summary.avgFps,
-                                low1PercentFps = summary.onePercentLowFps.toFloat(),
-                                peakTempC = summary.peakTempC,
-                                thermalThrottleDetected = summary.peakTempC >= 42f,
-                                verified = summary.sourceLabel == "SF"
-                            )
-                        }
-                    }
-                }
+                TelemetryHub.stopRecording()
                 recBtnView?.text = "REC"
             } else {
                 TelemetryHub.startRecording()
@@ -588,12 +564,17 @@ class OverlayService : Service() {
                             mainHandler.removeCallbacks(existingTap)
                             pendingSingleTap = null
                             rootContainer?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            val isId = AppStrings.resolveLangCode() == "id"
                             if (Prefs.layoutMode == Prefs.LAYOUT_MINI) {
                                 Prefs.layoutMode = preMiniLayout
                                 Toast.makeText(
                                     this,
-                                    if (isId) "HUD: Mode Lengkap" else "HUD: Full Mode",
+                                    AppStrings.pick(
+                                        en = "HUD: Full Mode",
+                                        id = "HUD: Mode Lengkap",
+                                        ja = "HUD: フルモード",
+                                        es = "HUD: Modo completo",
+                                        pt = "HUD: Modo completo"
+                                    ),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             } else {
@@ -602,7 +583,13 @@ class OverlayService : Service() {
                                 Prefs.showQuickButtons = false
                                 Toast.makeText(
                                     this,
-                                    if (isId) "HUD: Mode Mini (Double-Tap)" else "HUD: Mini Mode (Double-Tap)",
+                                    AppStrings.pick(
+                                        en = "HUD: Mini Mode (Double-Tap)",
+                                        id = "HUD: Mode Mini (Double-Tap)",
+                                        ja = "HUD: ミニモード (ダブルタップ)",
+                                        es = "HUD: Modo mini (doble toque)",
+                                        pt = "HUD: Modo mini (toque duplo)"
+                                    ),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
@@ -845,11 +832,15 @@ class OverlayService : Service() {
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
             layoutParams.alpha = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0.78f else 1.0f
-            val isId = AppStrings.resolveLangCode() == "id"
             Toast.makeText(
                 this,
-                if (isId) "HUD dikunci (Touch-Through). Buka lewat Notifikasi / Quick Tile / App."
-                else "HUD locked (Touch-Through). Unlock via Notification / Quick Tile / App.",
+                AppStrings.pick(
+                    en = "HUD locked (Touch-Through). Unlock via Notification / Quick Tile / App.",
+                    id = "HUD dikunci (Touch-Through). Buka lewat Notifikasi / Quick Tile / App.",
+                    ja = "HUDをロックしました (タッチ透過)。通知 / クイック設定 / アプリから解除できます。",
+                    es = "HUD bloqueado (toque transparente). Desbloquea desde Notificación / Ajustes rápidos / App.",
+                    pt = "HUD bloqueado (toque livre). Desbloqueie pela Notificação / Bloco rápido / App."
+                ),
                 Toast.LENGTH_SHORT
             ).show()
         } else {
@@ -1202,15 +1193,24 @@ class OverlayService : Service() {
                 mainHandler.post {
                     sessionRestoring.set(false)
                     sessionAwayScore = 0
-                    val isId = AppStrings.resolveLangCode() == "id"
                     Toast.makeText(
                         this,
                         if (done) {
-                            if (isId) "Sesi game selesai: semua tweak sementara dipulihkan"
-                            else "Game session ended: temporary tweaks restored"
+                            AppStrings.pick(
+                                en = "Game session ended: temporary tweaks restored",
+                                id = "Sesi game selesai: semua tweak sementara dipulihkan",
+                                ja = "ゲームセッション終了: 一時的な調整を復元しました",
+                                es = "Sesión de juego finalizada: ajustes temporales restaurados",
+                                pt = "Sessão de jogo encerrada: ajustes temporários restaurados"
+                            )
                         } else {
-                            if (isId) "Sebagian tweak belum bisa dipulihkan (cek Shizuku)"
-                            else "Some tweaks could not be restored yet (check Shizuku)"
+                            AppStrings.pick(
+                                en = "Some tweaks could not be restored yet (check Shizuku)",
+                                id = "Sebagian tweak belum bisa dipulihkan (cek Shizuku)",
+                                ja = "一部の調整を復元できませんでした (Shizukuを確認)",
+                                es = "Algunos ajustes aún no se pudieron restaurar (revisa Shizuku)",
+                                pt = "Alguns ajustes ainda não puderam ser restaurados (verifique o Shizuku)"
+                            )
                         },
                         Toast.LENGTH_SHORT
                     ).show()
@@ -1273,11 +1273,15 @@ class OverlayService : Service() {
                     if (lastThermalWarnMs == 0L || nowMs - lastThermalWarnMs > 60_000L) {
                         lastThermalWarnMs = nowMs
                         val tStr = String.format(Locale.US, "%.1f", latest.batteryTempC)
-                        val isId = AppStrings.resolveLangCode() == "id"
                         Toast.makeText(
                             this@OverlayService,
-                            if (isId) "Peringatan Suhu: ${tStr}°C! Hindari throttling"
-                            else "Thermal Warning: ${tStr}°C! Watch for throttling",
+                            AppStrings.pick(
+                                en = "Thermal Warning: ${tStr}°C! Watch for throttling",
+                                id = "Peringatan Suhu: ${tStr}°C! Hindari throttling",
+                                ja = "高温警告: ${tStr}°C! スロットリングに注意",
+                                es = "Alerta térmica: ${tStr}°C! Cuidado con el throttling",
+                                pt = "Alerta térmico: ${tStr}°C! Atenção ao throttling"
+                            ),
                             Toast.LENGTH_SHORT
                         ).show()
                     }

@@ -156,7 +156,7 @@
         <Button
             android:id="@+id/widget_btn_hud"
             android:layout_width="0dp"
-            android:layout_height="35dp"
+            android:layout_height="44dp"
             android:layout_weight="1"
             android:background="@drawable/widget_btn_primary"
             android:minHeight="0dp"
@@ -170,7 +170,7 @@
         <Button
             android:id="@+id/widget_btn_refresh"
             android:layout_width="wrap_content"
-            android:layout_height="35dp"
+            android:layout_height="44dp"
             android:layout_marginStart="8dp"
             android:background="@drawable/widget_btn_secondary"
             android:minWidth="74dp"
